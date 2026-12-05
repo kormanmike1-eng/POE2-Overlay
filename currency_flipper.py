@@ -13,7 +13,7 @@ class CurrencyFlipper(QWidget):
         self.setAttribute(Qt.WA_TranslucentBackground)
         self.setWindowTitle('Yogiz POE2 Overlay | Currency Flipper')
         self.setStyleSheet('QWidget{color:white;background:transparent} QPushButton,QComboBox,QSpinBox,QTreeWidget{background:#252525;color:white} QHeaderView::section{background:#333;color:white}')
-        self.resize(720,440);self.snapshot={};self.busy=False;self.last_request=0
+        self.setFixedSize(1440,880);self.snapshot={};self.busy=False;self.last_request=0
         try:self.settings=json.loads(SETTINGS.read_text())
         except Exception:self.settings={}
         l=QVBoxLayout(self);l.addWidget(titlebar(self,'Yogiz POE2 Overlay | Currency Flipper'))
