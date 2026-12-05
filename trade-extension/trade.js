@@ -20,12 +20,12 @@
  }
  for(const id of buttons.keys())if(!current.has(id)){buttons.delete(id);fresh.delete(id);}
  initialized=live;
- while(fresh.size>100)fresh.delete(fresh.keys().next().value);
+ 
  }
  let queued=false;new MutationObserver(()=>{if(!queued){queued=true;queueMicrotask(()=>{queued=false;scan();if(pending)sync()})}}).observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['disabled']});
  scan();
  async function sync(){if(busy)return;busy=true;pending=false;try{
- const reply=await chrome.runtime.sendMessage({type:'trade-sync',url:location.href,live:/\/live\/?$/.test(location.pathname),session,source,limited,stats,items:[...fresh.values()].reverse().slice(0,100)});
+ const reply=await chrome.runtime.sendMessage({type:'trade-sync',url:location.href,live:/\/live\/?$/.test(location.pathname),session,source,limited,stats,items:[...fresh.values()].reverse()});
  if(Number.isInteger(reply?.session)&&reply.session!==session){const previous=session;session=reply.session;if(previous!==null){fresh.clear();}pending=true;return;}
  if(!limited&&reply?.command&&/\/live\/?$/.test(location.pathname)){scan();const b=buttons.get(reply.command);if(b?.isConnected&&!b.disabled)b.click();}
  }catch{}finally{busy=false;if(pending)sync()}}
