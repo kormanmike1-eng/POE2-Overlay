@@ -135,7 +135,9 @@ try {
   try {Stop-Transcript | Out-Null} catch {}
   Status 'Installation complete. Desktop launcher is ready.'
   Set-Content -LiteralPath (Join-Path $Payload 'success.txt') -Value 'OK'
-  Progress 100; exit 0
+  Progress 100
+  Start-Process $pythonw -ArgumentList ('"'+(Join-Path $Root 'overlay_v29.pyw')+'"') -WorkingDirectory $Root
+  exit 0
  }
  Start-Process $pythonw -ArgumentList ('"'+(Join-Path $Root 'overlay_v29.pyw')+'"') -WorkingDirectory $Root
  try {Stop-Transcript | Out-Null} catch {}
