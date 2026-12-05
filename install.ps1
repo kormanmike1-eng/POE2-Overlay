@@ -1,7 +1,20 @@
 param([string]$Mode,[string]$Root,[string]$Payload,[string]$Self)
 $ErrorActionPreference='Stop'
 Add-Type -AssemblyName System.Windows.Forms
-function Progress($n) { Set-Content -LiteralPath (Join-Path $Payload 'percent.txt') -Value $n }
+# Progress reporting is advisory. A UI reader or antivirus may briefly lock this file.
+function Progress($n) {
+ $progressPath=Join-Path $Payload 'percent.txt'
+ for ($attempt=0; $attempt -lt 5; $attempt++) {
+  try {
+   Set-Content -LiteralPath $progressPath -Value $n -ErrorAction Stop
+   return
+  } catch {
+   if ($attempt -lt 4) { Start-Sleep -Milliseconds 80 }
+  }
+ }
+ # Never fail an installation solely because its progress display could not update.
+ Write-Warning 'Progress display temporarily unavailable; installation continues.'
+}
 function Status($s) { Add-Content -LiteralPath $log -Value ((Get-Date -Format s)+' '+$s) }
 try {
  New-Item -ItemType Directory -Force $Root | Out-Null
