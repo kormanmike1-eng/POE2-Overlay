@@ -499,6 +499,12 @@ if sys.platform=='win32':
 class WindowTransparency(QObject):
  def eventFilter(self,obj,event):
   if event.type()==QEvent.Show and isinstance(obj,QWidget) and obj.isWindow():
+   if obj.windowType() in (Qt.Popup,Qt.ToolTip):
+    obj.setAttribute(Qt.WA_TranslucentBackground,False)
+    obj.setWindowOpacity(1.0)
+    obj.setAutoFillBackground(True)
+    obj.setStyleSheet(obj.styleSheet()+'\nQAbstractItemView {background:#202020;color:white;selection-background-color:#555;selection-color:white;}')
+    return False
    obj.setWindowOpacity(1.0)
    obj.setAttribute(Qt.WA_TranslucentBackground,True)
    if obj.objectName()!='transparentOverlayWindow':obj.setStyleSheet(obj.styleSheet()+'\nQWidget#transparentOverlayWindow { background: transparent; }')
