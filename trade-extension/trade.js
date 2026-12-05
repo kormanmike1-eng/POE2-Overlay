@@ -23,7 +23,7 @@
  let queued=false;new MutationObserver(()=>{if(!queued){queued=true;queueMicrotask(()=>{queued=false;scan();if(pending)sync()})}}).observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['disabled']});
  scan();
  async function sync(){if(busy)return;busy=true;pending=false;try{
- const reply=await chrome.runtime.sendMessage({type:'trade-sync',url:location.href,live:/\/live\/?$/.test(location.pathname),limited,items:[...fresh.values()].reverse().slice(0,100)});
+ const reply=await chrome.runtime.sendMessage({type:'trade-sync',url:location.href,live:/\/live\/?$/.test(location.pathname),limited,session,items:[...fresh.values()].reverse().slice(0,100)});
  if(Number.isInteger(reply?.session)&&reply.session!==session){session=reply.session;seen.clear();fresh.clear();buttons.clear();initialized=false;scan();pending=true;return;}
  if(!limited&&reply?.command&&/\/live\/?$/.test(location.pathname)){scan();const b=buttons.get(reply.command);if(b?.isConnected&&!b.disabled)b.click();}
  }catch{}finally{busy=false;if(pending)sync()}}
