@@ -1,5 +1,5 @@
 (()=>{
- const seen=new Set(), fresh=new Map(), buttons=new Map();let initialized=false,busy=false,pending=false,wasLive=false,limited=false;
+ const seen=new Set(), fresh=new Map(), buttons=new Map();let initialized=false,busy=false,pending=false,wasLive=false,limited=false,session=null;
  function itemName(row){
  const nodes=row.querySelectorAll('.itemHeader,.item-header,.itemName,.item-name,.itemBoxContent .header,.item-box .header,.itemPopupContainer .header,.item-popup .header,.item-box .item-name,.item-box .itemName,.itemHeader .itemName,.itemHeader .typeLine,.item-name,.itemName,.item-name-text,.itemHeader .name,.itemHeader .typeLine,.item-header .name,.item-header .type-line,.itemName .lc,.itemHeader .lc,.item-header .lc,.itemName .name,.itemName .typeLine,.item-popup .name,.item-popup .typeLine,.item-box .name,.item-box .typeLine,[data-item-name]');
  const names=[...nodes].map(n=>(n.getAttribute('data-item-name')||n.textContent).trim().replace(/\s+/g,' ')).filter(Boolean);return [...new Set(names)].filter(n=>!names.some(other=>other!==n&&other.includes(n))).join(' ').slice(0,160)||([...row.querySelectorAll('div,span')].find(n=>n.children.length===0&&n.textContent.trim()==='Item Level:')?.closest('.item-box')?.querySelector('.header')?.textContent.trim())||'Item name unavailable';
@@ -24,6 +24,7 @@
  scan();
  async function sync(){if(busy)return;busy=true;pending=false;try{
  const reply=await chrome.runtime.sendMessage({type:'trade-sync',url:location.href,live:/\/live\/?$/.test(location.pathname),limited,items:[...fresh.values()].reverse().slice(0,100)});
+ if(Number.isInteger(reply?.session)&&reply.session!==session){session=reply.session;seen.clear();fresh.clear();buttons.clear();initialized=false;scan();pending=true;return;}
  if(!limited&&reply?.command&&/\/live\/?$/.test(location.pathname)){scan();const b=buttons.get(reply.command);if(b?.isConnected&&!b.disabled)b.click();}
  }catch{}finally{busy=false;if(pending)sync()}}
  setInterval(()=>{scan();sync()},500);sync();
