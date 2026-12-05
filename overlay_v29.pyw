@@ -135,19 +135,37 @@ class TradeTitleBar(QWidget):
 class BundledPriceChecker(QWidget):
  def __init__(self,owner):
   super().__init__(None,Qt.Window|Qt.FramelessWindowHint|Qt.WindowStaysOnTopHint)
-  self.owner=owner;self.process=None;self.stopping=False;self.last_error='';self.resize(490,290)
+  self.owner=owner;self.process=None;self.stopping=False;self.last_error='';self.resize(520,390)
   self.setWindowTitle('Yogiz POE2 Overlay | Price Checker')
   self.setProperty('opaqueInteractive',True)
   self.setAttribute(Qt.WA_TranslucentBackground,False);self.setAttribute(Qt.WA_TransparentForMouseEvents,False);self.setAutoFillBackground(True)
   self.setStyleSheet('QWidget {background:#202020;color:white;} QLabel {background:transparent;} QPushButton {background:#383838;color:white;padding:8px;border:1px solid #666;border-radius:4px;} QPushButton:hover {background:#505050;} QPushButton:disabled {background:#252525;color:#777;border-color:#333;} QPushButton:checked {background:#345b45;}')
   layout=QVBoxLayout(self);layout.addWidget(TradeTitleBar(self,'Yogiz POE2 Overlay | Price Checker'))
-  info=QLabel('Hover an item in POE2 and press Ctrl+D. Use Ctrl+Alt+D to keep the price window open. Shift+Space opens pricing settings and league selection.');info.setWordWrap(True);layout.addWidget(info)
+  self.preferences=QLabel();self.preferences.setTextFormat(Qt.PlainText);self.preferences.setWordWrap(True);layout.addWidget(self.preferences)
+  self.instructions=QLabel();self.instructions.setTextFormat(Qt.PlainText);self.instructions.setWordWrap(True);layout.addWidget(self.instructions)
+  self.refresh_preferences()
   self.status=QLabel();self.status.setWordWrap(True);layout.addWidget(self.status)
   self.launch_button=QPushButton('Start Price Checker');self.launch_button.clicked.connect(self.launch);layout.addWidget(self.launch_button)
   self.stop_button=QPushButton('Stop Price Checker');self.stop_button.clicked.connect(self.stop);layout.addWidget(self.stop_button)
   self.auto_button=QPushButton();self.auto_button.setCheckable(True);self.auto_button.setChecked(bool(owner.s.get('bundled_price_autostart',True)));self.auto_button.toggled.connect(self.set_autostart);self.update_auto_label();layout.addWidget(self.auto_button)
   note=QLabel('Built-in pricing component based on Exiled Exchange 2 (MIT). Runtime: '+self.executable.parent.name+'. No separate installation required.');note.setWordWrap(True);layout.addWidget(note)
   self.timer=QTimer(self);self.timer.timeout.connect(self.refresh_status);self.timer.start(250);self.refresh_status()
+  self.preference_timer=QTimer(self);self.preference_timer.timeout.connect(self.refresh_preferences);self.preference_timer.start(1000)
+ def refresh_preferences(self):
+  config_path=path.parent/'price-engine-settings'/'apt-data'/'config.json'
+  normal,locked,overlay,league='Ctrl + D (default)','Ctrl + Alt + D (default)','Shift + Space','Not yet selected'
+  try:
+   config=json.loads(config_path.read_text(encoding='utf-8-sig'))
+   widget=next(w for w in config['widgets'] if w.get('wmType')=='price-check')
+   normal=' + '.join(str(v) for v in (widget.get('hotkeyHold'),widget.get('hotkey')) if v) if widget.get('hotkey') else 'Disabled'
+   locked=widget.get('hotkeyLocked') or 'Disabled'
+   overlay=config.get('overlayKey') or 'Shift + Space'
+   league=config.get('leagueId') or 'Not yet selected'
+  except FileNotFoundError:pass
+  except (OSError,ValueError,KeyError,TypeError,AttributeError,StopIteration):
+   normal=locked=league='Settings not readable yet'
+  self.preferences.setText('Saved Price Check shortcut: '+str(normal)+'\nSaved persistent shortcut: '+str(locked)+'\nSaved trade league: '+str(league))
+  self.instructions.setText('Change shortcuts or league: Start Price Checker, return to POE2 and press '+str(overlay)+'. Click the gear icon. Choose Hotkeys to change either Price Check shortcut, or Price Check to select your league (Refresh loads available leagues). Click Save. You can also click the league name in the price results window to open its settings.')
  @property
  def executable(self):
   try:
@@ -166,9 +184,9 @@ class BundledPriceChecker(QWidget):
   self.stop_button.setEnabled(running and not self.stopping)
   if self.last_error:self.status.setText(self.last_error)
   elif self.stopping:self.status.setText('Stopping Price Checker...')
-  elif running:self.status.setText('Price Checker running. Return to POE2 and press Ctrl+D.')
+  elif running:self.status.setText('Price Checker running. Return to POE2 and use your saved shortcut.')
   elif not self.executable.is_file():self.status.setText('Bundled pricing files are missing. Reinstall Yogiz POE2 Overlay.')
-  else:self.status.setText('Price Checker stopped. Click Start to enable Ctrl+D.')
+  else:self.status.setText('Price Checker stopped. Click Start to enable your shortcuts.')
  def launch(self):
   import os
   if self.running() or not self.owner.feature('price'):return
