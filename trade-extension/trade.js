@@ -3,7 +3,7 @@
  const root=host.attachShadow({mode:'open'});
  const style=document.createElement('style'); style.textContent=':host{font:13px Arial;color:white} section{background:#202020;border:1px solid #777;border-radius:6px;padding:8px;width:270px} button{background:#383838;color:white;border:1px solid #777;border-radius:4px;padding:5px;cursor:pointer} .row{display:flex;justify-content:space-between;align-items:center;gap:6px;margin:5px 0} small{color:#bbb}';root.append(style);
  const panel=document.createElement('section');root.append(panel);
- const heading=document.createElement('div');heading.className='row';heading.textContent='Yogiz Live Trade';panel.append(heading);
+ const heading=document.createElement('div');heading.className='row';heading.textContent='Yogiz POE2 Overlay | Live Trade';panel.append(heading);
  const toggle=document.createElement('button');toggle.textContent='Hide';heading.append(toggle);
  const body=document.createElement('div');panel.append(body);
  const status=document.createElement('small');body.append(status);
