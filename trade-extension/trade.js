@@ -1,10 +1,11 @@
 (()=>{
- const seen=new Set(), fresh=new Map(), buttons=new Map();let initialized=false,busy=false,pending=false;
+ const seen=new Set(), fresh=new Map(), buttons=new Map();let initialized=false,busy=false,pending=false,wasLive=false;
  function itemName(row){
  const nodes=row.querySelectorAll('.itemHeader,.item-header,.itemName,.item-name,.itemBoxContent .header,.item-box .header,.itemPopupContainer .header,.item-popup .header,.item-box .item-name,.item-box .itemName,.itemHeader .itemName,.itemHeader .typeLine,.item-name,.itemName,.item-name-text,.itemHeader .name,.itemHeader .typeLine,.item-header .name,.item-header .type-line,.itemName .lc,.itemHeader .lc,.item-header .lc,.itemName .name,.itemName .typeLine,.item-popup .name,.item-popup .typeLine,.item-box .name,.item-box .typeLine,[data-item-name]');
  const names=[...nodes].map(n=>(n.getAttribute('data-item-name')||n.textContent).trim().replace(/\s+/g,' ')).filter(Boolean);return [...new Set(names)].filter(n=>!names.some(other=>other!==n&&other.includes(n))).join(' ').slice(0,160)||([...row.querySelectorAll('div,span')].find(n=>n.children.length===0&&n.textContent.trim()==='Item Level:')?.closest('.item-box')?.querySelector('.header')?.textContent.trim())||'Item name unavailable';
  }
  function scan(){
+ const live=/\/live\/?$/.test(location.pathname);if(live!==wasLive){initialized=false;fresh.clear();pending=true;wasLive=live;}
  const candidates=[...document.querySelectorAll('button,a,[role=button]')].filter(b=>!b.disabled&&/^(go to hideout|travel to hideout)$/i.test(b.textContent.trim()));
  const current=new Set();
  for(const b of candidates){
@@ -12,10 +13,10 @@
  const id=row.getAttribute('data-id')||row.innerText.replace(/\s+/g,' ').slice(0,500);if(current.has(id))continue;current.add(id);buttons.set(id,b);
  const raw=row.querySelector('.price,.listing-price,[data-price],.price-label')?.textContent.trim()||row.innerText;
  const match=raw.match(/(?:Asking Price:\s*)?(\d+(?:\.\d+)?)\s*[×x]?\s*(Divine Orb|Exalted Orb|Chaos Orb|Mirror of Kalandra|Regal Orb|Orb of Alchemy|Orb of Annulment)/i);
- if(match){if(initialized&&!seen.has(id)){fresh.set(id,{id,name:itemName(row),price:Number(match[1]),currency:match[2],time:Date.now()});pending=true;}if(fresh.has(id)){const item=fresh.get(id),name=itemName(row);if(name!=='Item name unavailable'&&name!==item.name){item.name=name;pending=true;}}seen.add(id);}
+ if(match){if(live&&initialized&&!seen.has(id)){fresh.set(id,{id,name:itemName(row),price:Number(match[1]),currency:match[2],time:Date.now()});pending=true;}if(fresh.has(id)){const item=fresh.get(id),name=itemName(row);if(name!=='Item name unavailable'&&name!==item.name){item.name=name;pending=true;}}seen.add(id);}
  }
  for(const id of buttons.keys())if(!current.has(id)){buttons.delete(id);fresh.delete(id);}
- initialized=true;
+ initialized=live;
  while(fresh.size>100)fresh.delete(fresh.keys().next().value);
  }
  let queued=false;new MutationObserver(()=>{if(!queued){queued=true;queueMicrotask(()=>{queued=false;scan();if(pending)sync()})}}).observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['disabled']});
