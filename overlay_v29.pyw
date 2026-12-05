@@ -19,7 +19,7 @@ class Handler(BaseHTTPRequestHandler):
  def log_message(self,*args): pass
 class Overlay(QWidget):
  def __init__(self):
-  super().__init__();self.setWindowFlags(Qt.FramelessWindowHint|Qt.WindowStaysOnTopHint|Qt.Window|Qt.WindowSystemMenuHint|Qt.WindowMinimizeButtonHint);self.setAttribute(Qt.WA_TranslucentBackground);self.setWindowTitle('Yogiz Poe2 Overlay')
+  super().__init__();self.setWindowFlags(Qt.FramelessWindowHint|Qt.WindowStaysOnTopHint|Qt.Window|Qt.WindowSystemMenuHint|Qt.WindowMinimizeButtonHint);self.setAttribute(Qt.WA_TranslucentBackground);self.setWindowTitle('Yogiz POE2 Overlay')
   self.s=dict(font=8,width=480,height=340,x=40,y=80,channel='');self.notes=[''];self.i=0
   try:
    d=json.loads(path.read_text(encoding='utf-8-sig'));self.s.update(d.get('settings',{}));self.notes=d.get('notes') or [''];self.i=max(0,min(int(d.get('index',0)),len(self.notes)-1))
@@ -55,7 +55,7 @@ class Overlay(QWidget):
   try: tmp.write_text(json.dumps(dict(notes=self.notes,index=self.i,settings=self.s),ensure_ascii=False),encoding='utf-8');tmp.replace(path)
   except OSError as e: QMessageBox.warning(self,'Save failed',str(e))
  def refresh(self):
-  self.header.setText(f'Yogiz Poe2 Overlay • {self.i+1}/{len(self.notes)}' if self.stack.currentIndex()==0 else 'Yogiz Poe2 Overlay • Twitch');self.note.setPlainText(self.notes[self.i]);self.buttons[0].setEnabled(self.i>0 and self.stack.currentIndex()==0);self.buttons[1].setEnabled(self.i<len(self.notes)-1 and self.stack.currentIndex()==0)
+  self.header.setText(f'Yogiz POE2 Overlay • {self.i+1}/{len(self.notes)}' if self.stack.currentIndex()==0 else 'Yogiz POE2 Overlay • Twitch');self.note.setPlainText(self.notes[self.i]);self.buttons[0].setEnabled(self.i>0 and self.stack.currentIndex()==0);self.buttons[1].setEnabled(self.i<len(self.notes)-1 and self.stack.currentIndex()==0)
  def move_note(self,d): self.i=max(0,min(len(self.notes)-1,self.i+d));self.refresh();self.save()
  def edit(self,new):
   dlg=QDialog(self);dlg.setStyleSheet('QDialog,QMessageBox,QInputDialog {background:#202020;color:#ffffff;} QLabel {color:#ffffff;background:transparent;} QSpinBox,QLineEdit,QPlainTextEdit,QTextEdit {background:#303030;color:#ffffff;border:1px solid #666;border-radius:3px;padding:4px;selection-background-color:#506b91;selection-color:white;} QPushButton {background:#383838;color:white;border:1px solid #555;padding:6px;} QPushButton:hover {background:#505050;}');dlg.setWindowTitle('New note' if new else 'Edit note');dlg.resize(550,380);l=QVBoxLayout(dlg);editor=QPlainTextEdit('' if new else self.notes[self.i]);l.addWidget(editor);b=QDialogButtonBox(QDialogButtonBox.Save|QDialogButtonBox.Cancel);b.accepted.connect(dlg.accept);b.rejected.connect(dlg.reject);l.addWidget(b)
@@ -97,7 +97,7 @@ class Overlay(QWidget):
   import os
   folder=Path(__file__).resolve().parent/'trade-extension'
   if not (folder/'manifest.json').is_file():
-   QMessageBox.warning(self,'Chrome extension','Extension files are missing. Please update Yogiz.');return
+   QMessageBox.warning(self,'Chrome extension','Extension files are missing. Please update Yogiz POE2 Overlay.');return
   candidates=[Path(os.environ.get(k,''))/'Google'/'Chrome'/'Application'/'chrome.exe' for k in ('PROGRAMFILES','PROGRAMFILES(X86)','LOCALAPPDATA') if os.environ.get(k)]
   chrome=next((str(p) for p in candidates if p.is_file()),shutil.which('chrome.exe'))
   if not chrome:
