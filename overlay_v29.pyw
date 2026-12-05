@@ -5,7 +5,7 @@ from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
 from urllib.parse import urlparse,parse_qs
 from PySide6.QtCore import Qt,QUrl,QTimer,QObject,QEvent
 from PySide6.QtGui import QFont,QColor,QIcon,QPixmap,QPainter,QPolygon,QPen
-from PySide6.QtCore import QPoint,QSize
+from PySide6.QtCore import QPoint,QSize,Signal
 from PySide6.QtWidgets import *
 from campaign import Guide
 from chat_macros import Bar
@@ -133,6 +133,7 @@ class TradeTitleBar(QWidget):
   self.offset=None;event.accept()
 
 class PriceChecker(QWidget):
+ result_ready=Signal(str)
  def __init__(self,owner):
   super().__init__(None,Qt.Tool|Qt.FramelessWindowHint|Qt.WindowStaysOnTopHint)
   self.owner=owner;self.resize(520,480);self.setMinimumSize(320,250)
@@ -143,9 +144,9 @@ class PriceChecker(QWidget):
   self.mods=QListWidget();l.addWidget(self.mods)
   self.status=QLabel('Experimental: compare official asking prices manually.');self.status.setWordWrap(True);l.addWidget(self.status)
   b=QPushButton('Read clipboard');b.clicked.connect(self.read_clipboard);l.addWidget(b)
-  b=QPushButton('Open official trade search');b.clicked.connect(self.search);l.addWidget(b)
+  self.search_button=QPushButton('Check market price');self.search_button.clicked.connect(self.search);l.addWidget(self.search_button);self.result_ready.connect(self.finish_search)
   grip=QSizeGrip(self);l.addWidget(grip,0,Qt.AlignRight)
-  self.raw.textChanged.connect(self.parse)
+  self.raw.textChanged.connect(self.parse);self.parse()
  def read_clipboard(self):
   self.raw.setPlainText(QApplication.clipboard().text())
  def parse(self):
@@ -164,14 +165,52 @@ class PriceChecker(QWidget):
   self.status.setText(('Detected: '+self.base+' | '+self.rarity) if self.base else 'Copy a POE2 item first.')
  def search(self):
   if not self.base:return
-  import webbrowser
+  import urllib.request,urllib.error,statistics
   from urllib.parse import quote
-  self.owner.s['price_league']=self.league.text().strip();self.owner.save()
+  league=self.league.text().strip()
+  if not league:return
+  self.owner.s['price_league']=league;self.owner.save()
+  selected=[self.mods.item(i).text() for i in range(self.mods.count()) if self.mods.item(i).checkState()==Qt.Checked]
   query={'query':{'status':{'option':'online'},'type':self.base},'sort':{'price':'asc'}}
   if self.name:query['query']['name']=self.name
-  webbrowser.open('https://www.pathofexile.com/trade2/search/poe2/'+quote(self.league.text().strip(),safe='')+'?q='+quote(json.dumps(query),safe=''))
-  self.status.setText('Opened base-item comparison. Selected modifiers are not yet mapped to official stat IDs; verify prices manually.')
- 
+  self.status.setText('Searching official trade...');self.search_button.setEnabled(False)
+  def work():
+   try:
+    def request(url,data=None):
+     req=urllib.request.Request(url,data=json.dumps(data).encode() if data is not None else None,headers={'User-Agent':'Yogiz POE2 Overlay Price Checker','Content-Type':'application/json','Accept':'application/json'})
+     with urllib.request.urlopen(req,timeout=15) as response:return json.load(response)
+    root='https://www.pathofexile.com/api/trade2'
+    if selected:
+     stats=request(root+'/data/stats')
+     entries=[e for group in stats['result'] for e in group['entries']]
+     filters=[]
+     for line in selected:
+      normalized=re.sub(r'[-+]?\\d+(?:\\.\\d+)?','#',line.strip())
+      matches=[e for e in entries if e.get('text')==normalized and e.get('id','').startswith('explicit.')]
+      if len(matches)!=1:raise ValueError('Cannot uniquely match modifier: '+line)
+      nums=re.findall(r'[-+]?\\d+(?:\\.\\d+)?',line)
+      if len(nums)!=1:raise ValueError('Complex modifier requires manual search: '+line)
+      filters.append({'id':matches[0]['id'],'value':{'min':float(nums[0])}})
+     query['query']['stats']=[{'type':'and','filters':filters}]
+    result=request(root+'/search/poe2/'+quote(league,safe=''),query)
+    ids=result.get('result',[])[:10]
+    if not ids:raise ValueError('No comparable listings found.')
+    listings=request(root+'/fetch/'+','.join(ids)+'?query='+quote(result['id'])+'&realm=poe2')
+    groups={}
+    for item in listings.get('result',[]):
+     price=item.get('listing',{}).get('price') or {}
+     if isinstance(price.get('amount'),(int,float)) and price.get('currency'):groups.setdefault(price['currency'],[]).append(price['amount'])
+    if not groups:raise ValueError('No priced listings returned.')
+    lines=['Comparable asking prices (not completed sales):']
+    for currency,values in groups.items():
+     lines.append(f'{currency}: {len(values)} listings | lowest {min(values):g} | median / suggested {statistics.median(values):g}')
+    self.result_ready.emit('\\n'.join(lines))
+   except urllib.error.HTTPError as exc:self.result_ready.emit(f'Trade request failed ({exc.code}). If rate limited, wait before retrying.')
+   except Exception as exc:self.result_ready.emit(str(exc))
+  threading.Thread(target=work,daemon=True).start()
+ def finish_search(self,message):
+  self.status.setText(message);self.search_button.setEnabled(True)
+
 class TradeWindow(QWidget):
  def __init__(self,parent):
   super().__init__(None,Qt.Window|Qt.WindowStaysOnTopHint|Qt.FramelessWindowHint);self.setAttribute(Qt.WA_TranslucentBackground,True);self.parent_overlay=parent;self.setWindowTitle('Yogiz POE2 Overlay | Trade Settings');self.resize(540,400)
