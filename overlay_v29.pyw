@@ -146,11 +146,17 @@ class BundledPriceChecker(QWidget):
   self.launch_button=QPushButton('Start Price Checker');self.launch_button.clicked.connect(self.launch);layout.addWidget(self.launch_button)
   self.stop_button=QPushButton('Stop Price Checker');self.stop_button.clicked.connect(self.stop);layout.addWidget(self.stop_button)
   self.auto_button=QPushButton();self.auto_button.setCheckable(True);self.auto_button.setChecked(bool(owner.s.get('bundled_price_autostart',True)));self.auto_button.toggled.connect(self.set_autostart);self.update_auto_label();layout.addWidget(self.auto_button)
-  note=QLabel('Built-in pricing component based on Exiled Exchange 2 v0.16.3 (MIT). No separate installation required.');note.setWordWrap(True);layout.addWidget(note)
+  note=QLabel('Built-in pricing component based on Exiled Exchange 2 (MIT). Runtime: '+self.executable.parent.name+'. No separate installation required.');note.setWordWrap(True);layout.addWidget(note)
   self.timer=QTimer(self);self.timer.timeout.connect(self.refresh_status);self.timer.start(250);self.refresh_status()
  @property
  def executable(self):
-  return path.parent/'price-engine-v0.16.3-y1'/'Yogiz POE2 Overlay Price Checker.exe'
+  try:
+   pin=json.loads((path.parent/'price-engine-pin.json').read_text(encoding='utf-8-sig'))
+   tag,commit=pin['tag'],pin['commit']
+   if not re.fullmatch(r'v[0-9]+\.[0-9]+\.[0-9]+',tag) or not re.fullmatch(r'[a-f0-9]{40}',commit):raise ValueError('Invalid pricing manifest')
+   return path.parent/('price-engine-'+tag+'-'+commit[:8]+'-y1')/'Yogiz POE2 Overlay Price Checker.exe'
+  except (OSError,ValueError,KeyError,TypeError):
+   return path.parent/'price-engine-v0.16.3-y1'/'Yogiz POE2 Overlay Price Checker.exe'
  def running(self):
   return self.process is not None and self.process.poll() is None
  def refresh_status(self):
