@@ -47,8 +47,8 @@ class CurrencyFlipper(QWidget):
         self.sort=QComboBox();self.sort.addItems(['ROI','Profit (same currency)','Volume']);row.addWidget(self.sort)
         self.status=QLabel('GGG: waiting');self.status.setWordWrap(True);l.addWidget(self.status)
         self.rates=QLabel();self.rates.setWordWrap(True);l.addWidget(self.rates)
-        self.tree=QTreeWidget();self.tree.setWordWrap(True);self.tree.setHeaderLabels(['Exact buy and sell quantities','ROI','Profit','Volume']);l.addWidget(self.tree)
-        warning=QLabel('Historical aggregate ratios only. Directional quotes unavailable. Verify every trade at Ange. Other providers not connected.');warning.setWordWrap(True);l.addWidget(warning)
+        self.tree=QTreeWidget();self.tree.setWordWrap(True);self.tree.setHeaderLabels(['Verified trade opportunities','ROI','Profit','Volume']);l.addWidget(self.tree)
+        warning=QLabel('GGG historical reference only. Trade recommendations disabled until verified directional quotes are available.');warning.setWordWrap(True);l.addWidget(warning)
         griprow=QHBoxLayout();griprow.addStretch();griprow.addWidget(ResizeArrow(self));l.addLayout(griprow)
         self.loaded.connect(self.accept_data);self.refresh.clicked.connect(self.fetch)
         for control in (self.league,self.currency,self.sort):control.currentIndexChanged.connect(self.calculate)
@@ -78,23 +78,25 @@ class CurrencyFlipper(QWidget):
         self.busy=False;self.refresh.setEnabled(True)
         if data:
             self.snapshot=data
-            selected=self.league.currentText() or self.settings.get('league','')
+            selected=self.league.currentText() or self.settings.get('league','Forbidden Rites')
             leagues=sorted({m['league'] for m in data['markets'] if 'league' in m})
             self.league.blockSignals(True);self.league.clear();self.league.addItems(leagues)
             default=next((x for x in leagues if x!='Standard' and not any(t in x.lower() for t in ('hardcore','ssf'))),leagues[0] if leagues else '')
-            self.league.setCurrentText(selected if selected in leagues else default);self.league.blockSignals(False)
+            self.league.setCurrentIndex(leagues.index(selected) if selected in leagues else -1);self.league.blockSignals(False)
         self.status.setText(status+(' | '+time.strftime('%Y-%m-%d %H:%M UTC',time.gmtime(self.snapshot['hour'])) if 'hour' in self.snapshot else ''))
         self.calculate()
     def calculate(self,*_):
         league=self.league.currentText()
-        if not league:return
+        if not league:
+            self.tree.clear();self.rates.clear();return
         self.settings['league']=league
         try:SETTINGS.write_text(json.dumps(self.settings))
         except OSError:pass
         edges=graph(self.snapshot.get('markets',[]),league)
         self.rates.setText(' | '.join(name(a)+' = '+(format(float(edges[a,b][0]),'.3g') if (a,b) in edges else 'N/A')+' '+name(b) for a,b in ((BASE[0],BASE[1]),(BASE[0],BASE[2]),(BASE[1],BASE[2]))))
         starts=BASE if self.currency.currentIndex()==0 else (BASE[self.currency.currentIndex()-1],)
-        rows=scan(edges,None,self.minimum.value(),starts)
+        # Aggregate historical volume cannot establish executable directional prices.
+        rows=[]
         if self.sort.currentIndex()==1 and len(starts)==1:rows.sort(key=lambda r:r['profit'] if r['route'][-1]==starts[0] else 0,reverse=True)
         elif self.sort.currentIndex()==2:rows.sort(key=lambda r:r['volume'],reverse=True)
         self.tree.clear()
@@ -105,4 +107,4 @@ class CurrencyFlipper(QWidget):
             for a,c,b,q in r['steps']:item.addChild(QTreeWidgetItem([f'Pay {c} {name(a)}; receive {q} {name(b)}']))
             item.addChild(QTreeWidgetItem(['Low confidence: historical averages; no directional quote']))
             item.setExpanded(True)
-        if not rows:self.tree.addTopLevelItem(QTreeWidgetItem(['No matching historical routes']))
+        if not rows:self.tree.addTopLevelItem(QTreeWidgetItem(['No verified directional quotes available. Historical data cannot confirm profitable trades.']))
