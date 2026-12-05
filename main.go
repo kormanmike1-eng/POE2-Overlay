@@ -1,5 +1,5 @@
 package main
-import("archive/zip";"bytes";_ "embed";"io";"os";"os/exec";"path/filepath";"strings";"syscall";"unsafe")
+import("fmt";"archive/zip";"bytes";_ "embed";"io";"os";"os/exec";"path/filepath";"strings";"syscall";"unsafe")
 //go:embed payload.zip
 var payload []byte
 func msg(s string){p,_:=syscall.UTF16PtrFromString(s);t,_:=syscall.UTF16PtrFromString("Yogiz POE2 Overlay");syscall.NewLazyDLL("user32.dll").NewProc("MessageBoxW").Call(0,uintptr(unsafe.Pointer(p)),uintptr(unsafe.Pointer(t)),0x10)}
