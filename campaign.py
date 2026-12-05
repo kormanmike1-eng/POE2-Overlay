@@ -182,7 +182,7 @@ class Guide(QWidget):
         btn=QPushButton('Select installation folder (fallback)'); btn.clicked.connect(self.pick_folder); panel.addWidget(btn)
         btn=QPushButton('Scan for log again'); btn.clicked.connect(self.find_log); panel.addWidget(btn)
         self.follow=QCheckBox('Automatically follow the current zone'); self.follow.setChecked(self.s.get('follow',True)); self.follow.toggled.connect(self.save); panel.addWidget(self.follow)
-        self.auto_show=QCheckBox('Automatically open guide in campaign zones'); self.auto_show.setChecked(self.s.get('campaign_auto_open_opt_in',False)); panel.addWidget(self.auto_show)
+        self.auto_show=QCheckBox('Automatically open guide in campaign zones'); self.auto_show.setChecked(self.s.get('campaign_auto_open_v2',True)); panel.addWidget(self.auto_show)
         self.mode=QComboBox(); self.mode.addItems(['Fast + permanent rewards','Speedrun: required only']); self.mode.setCurrentIndex(self.s.get('mode',0) if self.s.get('mode',0) in (0,1) else 0); panel.addWidget(self.mode)
         self.zone=QComboBox(); panel.addWidget(self.zone); self.zone.currentIndexChanged.connect(self.render); self.mode.currentIndexChanged.connect(self.on_mode)
         form=QFormLayout(); panel.addLayout(form)
@@ -253,6 +253,9 @@ class Guide(QWidget):
 
     def sync_visibility(self,*_):
         if not self.auto_show.isChecked(): return
+        if getattr(self,'endgame_area',False):
+            if self.auto_opened:self.hide();self.auto_opened=False
+            return
         known = bool(self.last and any(normalize_zone(z['zone']) == normalize_zone(self.last) for z in self.current_steps()))
         if self.game_active and known and self.log and self.dismissed_zone != normalize_zone(self.last):
             if not self.isVisible(): self.show(); self.auto_opened = True
@@ -505,7 +508,7 @@ class Guide(QWidget):
 
     def save(self, *_):
         self.s.update(reward_act=self.reward_act,reward_dismissed=sorted(self.reward_dismissed),reward_alerts=self.reward_alerts.isChecked(),act_times=self.times,timing_act=self.timing_act,timer_visible=self.timer_visible.isChecked(),done=sorted(self.done), pos=[self.x(), self.y()], size=[self.width(), self.height()],
-                      font=self.font_size.value(), tips=self.show_tips.isChecked(), index=self.zone.currentIndex(), mode=self.mode.currentIndex(), follow=self.follow.isChecked(), auto_show=self.auto_show.isChecked(), campaign_auto_open_opt_in=self.auto_show.isChecked())
+                      font=self.font_size.value(), tips=self.show_tips.isChecked(), index=self.zone.currentIndex(), mode=self.mode.currentIndex(), follow=self.follow.isChecked(), auto_show=self.auto_show.isChecked(), campaign_auto_open_v2=self.auto_show.isChecked())
         try:
             tmp = STATE.with_suffix('.tmp')
             tmp.write_text(json.dumps(self.s, ensure_ascii=False, indent=2), encoding='utf-8')
@@ -596,10 +599,16 @@ class Guide(QWidget):
             newest = None
             for line in lines:
                 text = line.decode('utf-8', 'replace')
+                area = re.search(r'''Generating level (\d+) area ["']([^"']+)["']''', text, re.I)
+                if area:
+                    self.endgame_area = bool(re.search(r'^(?:map|endgame|atlas)|hideout',area.group(2),re.I))
+                    if self.endgame_area:self.sync_visibility()
                 m = re.search(r'\[SCENE\]\s+Set Source\s+\[([^\]]+)\]', text)
                 if m: newest = m.group(1).strip()
                 m = re.search(r'You have entered\s+(.+?)\.?\s*$', text)
-                if m: newest = m.group(1).strip().rstrip('.')
+                if m:
+                    newest = m.group(1).strip().rstrip('.')
+                    if 'hideout' in newest.lower():self.endgame_area=True
             if newest:
                 if normalize_zone(newest) != normalize_zone(self.last): self.dismissed_zone=None
                 self.last = newest
