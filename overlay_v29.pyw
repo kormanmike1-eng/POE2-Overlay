@@ -51,7 +51,9 @@ class TradeBridge(BaseHTTPRequestHandler):
      self.server.limited.add(url);self.server.data[url]=(datetime.now().timestamp(),[]);self.server.commands.pop(url,None)
     elif d.get('live') is True:
      self.server.limited.discard(url)
-     self.server.data[url]=(datetime.now().timestamp(),d.get('items',[])[:100])
+     previous=self.server.data.get(url,(0,[]))[1];incoming=d.get('items',[])[:100]
+     if incoming or not previous or self.server.sources.get(url)==d.get('source'):
+      self.server.data[url]=(datetime.now().timestamp(),incoming);self.server.sources[url]=d.get('source')
     elif url not in self.server.data:self.server.data[url]=(datetime.now().timestamp(),[])
     command=None
     pending=self.server.commands.get(url)
@@ -109,7 +111,7 @@ class TradeWindow(QWidget):
     if u and u not in self.searches:self.searches.append(u);self.names[u]=entry.get('name','') if isinstance(entry,dict) else ''
   except Exception:pass
   try:
-   self.bridge=ThreadingHTTPServer(('127.0.0.1',28743),TradeBridge);self.bridge.lock=threading.Lock();self.bridge.allowed=set(self.searches);self.bridge.data={};self.bridge.limited=set();self.bridge.diagnostics={};self.bridge.sessions={};self.bridge.last_contact=0;self.bridge.last_error='';self.bridge.commands={};threading.Thread(target=self.bridge.serve_forever,daemon=True).start()
+   self.bridge=ThreadingHTTPServer(('127.0.0.1',28743),TradeBridge);self.bridge.lock=threading.Lock();self.bridge.allowed=set(self.searches);self.bridge.data={};self.bridge.limited=set();self.bridge.diagnostics={};self.bridge.sessions={};self.bridge.sources={};self.bridge.last_contact=0;self.bridge.last_error='';self.bridge.commands={};threading.Thread(target=self.bridge.serve_forever,daemon=True).start()
   except OSError:pass
   layout=QVBoxLayout(self);layout.addWidget(TradeTitleBar(self,'Yogiz POE2 Overlay | Trade Settings'));self.name_input=QLineEdit();self.name_input.setPlaceholderText('Search name (optional)');layout.addWidget(self.name_input);line=QHBoxLayout();self.url=QLineEdit();self.url.setPlaceholderText('Paste official POE2 trade search URL');line.addWidget(self.url,1);add=QPushButton('Add');add.clicked.connect(self.add);line.addWidget(add);layout.addLayout(line)
   line=QHBoxLayout();self.choice=QComboBox();self.choice.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon);self.choice.setMinimumContentsLength(20);line.addWidget(self.choice,1)
@@ -149,7 +151,7 @@ class TradeWindow(QWidget):
   self.seen={key for key in self.seen if key[0]!=u};self.last_view=None
   if self.bridge:
    with self.bridge.lock:
-    self.bridge.data.pop(u,None);self.bridge.commands.pop(u,None);self.bridge.diagnostics.pop(u,None);self.bridge.limited.discard(u);self.bridge.sessions[u]=self.bridge.sessions.get(u,0)+1
+    self.bridge.data.pop(u,None);self.bridge.sources.pop(u,None);self.bridge.commands.pop(u,None);self.bridge.diagnostics.pop(u,None);self.bridge.limited.discard(u);self.bridge.sessions[u]=self.bridge.sessions.get(u,0)+1
  def remove(self):
   u=self.choice.currentData()
   if u in self.searches:self.searches.remove(u);self.reset_search(u);self.names.pop(u,None);self.save();self.refresh()
@@ -321,6 +323,14 @@ class WindowTransparency(QObject):
   return False
 
 app=QApplication(sys.argv)
+# Keep the Windows mutex alive for the lifetime of this process.
+if sys.platform=='win32':
+ import ctypes
+ kernel=ctypes.WinDLL('kernel32',use_last_error=True)
+ kernel.CreateMutexW.argtypes=[ctypes.c_void_p,ctypes.c_int,ctypes.c_wchar_p];kernel.CreateMutexW.restype=ctypes.c_void_p
+ instance_mutex=kernel.CreateMutexW(None,False,'Local\\YogizPOE2Overlay.SingleInstance')
+ if not instance_mutex or ctypes.get_last_error()==183:
+  QMessageBox.information(None,'Yogiz POE2 Overlay','Yogiz POE2 Overlay is already running, or the instance lock is unavailable.');sys.exit(0)
 transparency_filter=WindowTransparency(app);app.installEventFilter(transparency_filter)
 app.setFont(QFont("Segoe UI",8))
 # Use the original game icon extracted by the launcher, or a user supplied ICO.
