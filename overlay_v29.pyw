@@ -476,7 +476,7 @@ class Overlay(QWidget):
   macros_button=QPushButton("Chat Macros: icons and keybinds");macros_button.clicked.connect(self.macros.configure);l.addRow(macros_button)
   l.addRow(QLabel('Enable / Disable Features'));feature_boxes={}
   for key,label in [('notes','Notes'),('twitch','Twitch player'),('campaign','Campaign Guide'),('macros','Chat Macros'),('trade','Live Trade'),('map','Map Timer'),('flipper','Currency Flipper')]:
-   box=QCheckBox(label);box.setChecked(self.feature(key));l.addRow(box);feature_boxes[key]=box
+   box=QCheckBox(label);box.setStyleSheet('QCheckBox {color: white; background: transparent; spacing: 8px;}');box.setChecked(self.feature(key));l.addRow(box);feature_boxes[key]=box
   imp.setEnabled(self.feature('notes'));trade_button.setEnabled(self.feature('trade'));macros_button.setEnabled(self.feature('macros'))
   b=QDialogButtonBox(QDialogButtonBox.Ok|QDialogButtonBox.Cancel);b.accepted.connect(dlg.accept);b.rejected.connect(dlg.reject);l.addRow(b)
   if dlg.exec():self.s['features']={k:b.isChecked() for k,b in feature_boxes.items()};self.apply_features();self.s['font']=fields['font'].value();self.note.setFont(QFont('Segoe UI',self.s['font']));self.resize(fields['width'].value(),fields['height'].value());self.save()
