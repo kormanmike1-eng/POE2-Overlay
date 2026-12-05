@@ -53,7 +53,7 @@ class TradeBridge(BaseHTTPRequestHandler):
   except Exception:self.send_error(400)
 class TradeWindow(QWidget):
  def __init__(self,parent):
-  super().__init__(None,Qt.Window|Qt.WindowStaysOnTopHint);self.parent_overlay=parent;self.setWindowTitle('Yogiz POE2 Overlay | Live Trade');self.resize(540,400)
+  super().__init__(None,Qt.Window|Qt.WindowStaysOnTopHint);self.parent_overlay=parent;self.setWindowTitle('Yogiz POE2 Overlay | Trade Settings');self.resize(540,400)
   self.setStyleSheet('QWidget{background:#202020;color:white} QPushButton,QLineEdit,QComboBox{background:#383838;color:white;padding:5px} QComboBox QAbstractItemView{background:#303030;color:white}')
   self.file=path.parent/'trade_searches.json';self.searches=[];self.seen=set();self.last_view=None;self.bridge=None
   try:self.searches=list(dict.fromkeys(trade_url(u) for u in json.loads(self.file.read_text()) if isinstance(u,str) and trade_url(u)))
@@ -66,7 +66,9 @@ class TradeWindow(QWidget):
   for label,fn in [('Open search',self.open_search),('Remove',self.remove),('Setup & Rules',self.rules)]:
    b=QPushButton(label);b.clicked.connect(fn);line.addWidget(b)
   layout.addLayout(line);self.sound=QCheckBox('Sound alerts');layout.addWidget(self.sound);self.popup=QCheckBox('Show window on new listing');self.popup.setChecked(True);layout.addWidget(self.popup);self.setAttribute(Qt.WA_ShowWithoutActivating,True);self.status=QLabel();layout.addWidget(self.status)
-  scroll=QScrollArea();scroll.setWidgetResizable(True);self.results=QWidget();self.rows=QVBoxLayout(self.results);scroll.setWidget(self.results);layout.addWidget(scroll,1)
+  self.alert=QWidget(None,Qt.Tool|Qt.WindowStaysOnTopHint);self.alert.setWindowTitle('Yogiz POE2 Overlay | Trade Alerts');self.alert.setAttribute(Qt.WA_ShowWithoutActivating,True);self.alert.resize(380,260);self.alert.setStyleSheet(self.styleSheet());alert_layout=QVBoxLayout(self.alert)
+  show_alert=QPushButton('Show trade alerts');show_alert.clicked.connect(self.alert.show);layout.addWidget(show_alert)
+  scroll=QScrollArea();scroll.setWidgetResizable(True);self.results=QWidget();self.rows=QVBoxLayout(self.results);scroll.setWidget(self.results);alert_layout.addWidget(scroll,1)
   self.refresh_choices();self.timer=QTimer(self);self.timer.timeout.connect(self.refresh);self.timer.start(500)
  def rules(self):QMessageBox.information(self,'Yogiz POE2 Overlay | Trade Setup & Rules',TRADE_RULES)
  def refresh_choices(self):
@@ -103,7 +105,7 @@ class TradeWindow(QWidget):
    item=self.rows.takeAt(0)
    if item.widget():item.widget().deleteLater()
   for u,connected,items in view:
-   title=QLabel(('Live connection: ' if connected else 'Disconnected: ')+u.split('/')[-1][:24]);self.rows.addWidget(title)
+   title=QLabel(('Search ' if connected else 'Disconnected search ')+str(self.searches.index(u)+1));self.rows.addWidget(title)
    for item in items:
     if not isinstance(item,dict) or not all(k in item for k in ('id','price','currency')):continue
     key=(u,item['id'])
@@ -111,8 +113,9 @@ class TradeWindow(QWidget):
      self.seen.add(key)
      if self.sound.isChecked():QApplication.beep()
      if self.popup.isChecked():
-      if self.isMinimized():self.setWindowState(self.windowState() & ~Qt.WindowMinimized)
-      self.show();self.raise_()
+      if self.alert.isMinimized():self.alert.setWindowState(self.alert.windowState() & ~Qt.WindowMinimized)
+      self.alert.show();self.alert.raise_()
+    name=QLabel(str(item.get('name') or 'Unknown item'));name.setTextFormat(Qt.PlainText);name.setWordWrap(True);self.rows.addWidget(name)
     b=QPushButton(str(item['price'])+' '+str(item['currency'])+' | Go to Hideout');b.clicked.connect(lambda checked=False,u=u,i=item['id']:self.go(u,i));self.rows.addWidget(b)
   self.rows.addStretch()
 
@@ -219,7 +222,7 @@ class Overlay(QWidget):
   from PySide6.QtCore import QEvent
   if e.type()==QEvent.WindowStateChange and hasattr(self,'player') and self.isMinimized():self.stop_player()
   super().changeEvent(e)
- def closeEvent(self,e):self.save();self.trade.close();self.macros.shutdown();self.stop_player();self.guide.pause_clock();self.guide.hide_guide();self.guide.log_timer.stop();self.guide.update_timer.stop();e.accept();QApplication.quit()
+ def closeEvent(self,e):self.save();self.trade.alert.close();self.trade.close();self.macros.shutdown();self.stop_player();self.guide.pause_clock();self.guide.hide_guide();self.guide.log_timer.stop();self.guide.update_timer.stop();e.accept();QApplication.quit()
 if sys.platform=='win32':
  import ctypes
  ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID('Yogiz.Poe2.Overlay')
