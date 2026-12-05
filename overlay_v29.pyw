@@ -278,7 +278,7 @@ class MapTimer(QWidget):
   try:self.file.write_text(json.dumps(self.history),encoding='utf-8')
   except OSError:pass
   self.refresh_timer()
- def event(self,line):
+ def parse_log_line(self,line):
   m=re.match(r'(\d{4}/\d{2}/\d{2} \d{2}:\d{2}:\d{2})',line)
   try:stamp=datetime.strptime(m.group(1),'%Y/%m/%d %H:%M:%S').timestamp() if m else datetime.now().timestamp()
   except ValueError:stamp=datetime.now().timestamp()
@@ -313,7 +313,7 @@ class MapTimer(QWidget):
     if self.log.stat().st_size<self.offset:self.pause(datetime.now().timestamp());self.offset=0;self.partial=b'';self.pending_area=None
     with self.log.open('rb') as f:f.seek(self.offset);raw=f.read(512*1024);self.offset=f.tell()
     lines=(self.partial+raw).split(b'\n');self.partial=lines.pop()
-    for line in lines:self.event(line.decode('utf-8','replace'))
+    for line in lines:self.parse_log_line(line.decode('utf-8','replace'))
    except OSError:self.pause(datetime.now().timestamp())
   self.refresh_timer()
  def refresh_timer(self):
@@ -362,7 +362,7 @@ class Overlay(QWidget):
    details=traceback.format_exc()
    try:(path.parent/'map_timer_error.txt').write_text(details,encoding='utf-8')
    except OSError:pass
-   QMessageBox.warning(self,'Map Timer',str(exc)+'\nDetails saved to map_timer_error.txt')
+   dialog=QMessageBox(self);dialog.setWindowFlags(Qt.Dialog|Qt.FramelessWindowHint|Qt.WindowStaysOnTopHint);dialog.setAttribute(Qt.WA_TranslucentBackground);dialog.setStyleSheet('QMessageBox{background:transparent;color:white} QLabel{background:transparent;color:white} QPushButton{background:#383838;color:white}');dialog.setText(str(exc)+'\nDetails saved to map_timer_error.txt');dialog.exec()
  def toggle_guide(self):
   if self.guide.isVisible():self.guide.hide_guide()
   else:self.guide.dismissed_zone=None;self.guide.show();self.guide.raise_()
