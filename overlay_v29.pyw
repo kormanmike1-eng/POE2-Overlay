@@ -20,7 +20,7 @@ class Handler(BaseHTTPRequestHandler):
 
 TRADE_RULES="""1. Install the Chrome extension from Settings. Enable Developer mode, Load unpacked, select the supplied folder. After updates reload the extension and refresh trade tabs.
 2. Paste an official POE2 trade search URL, add it, then click Open search. Sign in to Chrome and enable official Live Search. Keep each search tab open.
-3. Set the maximum price and currency in the official trade search filters before enabling Live Search. The desktop shows up to five newly observed listings, not the initial results.
+3. Set the maximum price and currency in the official trade search filters before enabling Live Search. The desktop shows all newly observed available listings, not the initial results.
 4. Optional sound alerts announce new listings. Click Go to Hideout yourself; no automatic buying or teleporting.
 5. Respect GGG trade limits and terms. No direct trade API polling; the local bridge checks Chrome every 500 ms. Do not bypass rate limits. Official live search availability and timing may vary.
 6. Searches stay on this PC. No credentials are requested. Chrome communicates with the desktop over localhost only.
@@ -51,7 +51,7 @@ class TradeBridge(BaseHTTPRequestHandler):
      self.server.limited.add(url);self.server.data[url]=(datetime.now().timestamp(),[]);self.server.commands.pop(url,None)
     elif d.get('live') is True:
      self.server.limited.discard(url)
-     previous=self.server.data.get(url,(0,[]))[1];incoming=d.get('items',[])[:100]
+     previous=self.server.data.get(url,(0,[]))[1];incoming=d.get('items',[])
      if incoming or not previous or self.server.sources.get(url)==d.get('source'):
       self.server.data[url]=(datetime.now().timestamp(),incoming);self.server.sources[url]=d.get('source')
     elif url not in self.server.data:self.server.data[url]=(datetime.now().timestamp(),[])
@@ -174,7 +174,7 @@ class TradeWindow(QWidget):
   now=datetime.now().timestamp();view=[]
   for u in self.searches:
    stamp,items=data.get(u,(0,[]));connected=now-stamp<90 and u not in limited
-   view.append((u,connected,sorted((item for item in items if isinstance(item,dict)),key=lambda item:item.get('time',0) if isinstance(item.get('time'),(int,float)) else 0,reverse=True)[:5] if connected else []))
+   view.append((u,connected,sorted((item for item in items if isinstance(item,dict)),key=lambda item:item.get('time',0) if isinstance(item.get('time'),(int,float)) else 0,reverse=True) if connected else []))
   self.status.setText(f'{sum(v[1] for v in view)}/{len(view)} searches connected\n'+'\n'.join((self.names.get(u) or f'Search {i+1}')+(': Rate limited by trade website' if u in limited else ': Connected' if connected else ': Waiting for Chrome') for i,(u,connected,_) in enumerate(view)))
   if (view,limited)==self.last_view:return
   self.last_view=(view,limited)
