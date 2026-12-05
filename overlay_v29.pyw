@@ -51,6 +51,21 @@ class TradeBridge(BaseHTTPRequestHandler):
    b=json.dumps({'command':command}).encode()
    self.send_response(200);self.send_header('Content-Type','application/json');self.end_headers();self.wfile.write(b)
   except Exception:self.send_error(400)
+class TradeTitleBar(QWidget):
+ def __init__(self,window,title):
+  super().__init__(window);self.target=window;self.offset=None
+  layout=QHBoxLayout(self);layout.setContentsMargins(4,2,4,2)
+  label=QLabel(title);label.setAttribute(Qt.WA_TransparentForMouseEvents);layout.addWidget(label,1)
+  close=QPushButton('×');close.setFixedWidth(26);close.clicked.connect(window.hide);layout.addWidget(close)
+  self.setStyleSheet('TradeTitleBar {background:transparent;} QLabel {color:white;font-weight:bold;}')
+  self.setCursor(Qt.SizeAllCursor)
+ def mousePressEvent(self,event):
+  if event.button()==Qt.LeftButton:self.offset=event.globalPosition().toPoint()-self.target.frameGeometry().topLeft();event.accept()
+ def mouseMoveEvent(self,event):
+  if self.offset is not None and event.buttons() & Qt.LeftButton:self.target.move(event.globalPosition().toPoint()-self.offset);event.accept()
+ def mouseReleaseEvent(self,event):
+  self.offset=None;event.accept()
+
 class TradeWindow(QWidget):
  def __init__(self,parent):
   super().__init__(None,Qt.Window|Qt.WindowStaysOnTopHint|Qt.FramelessWindowHint);self.setAttribute(Qt.WA_TranslucentBackground,True);self.parent_overlay=parent;self.setWindowTitle('Yogiz POE2 Overlay | Trade Settings');self.resize(540,400)
@@ -61,12 +76,12 @@ class TradeWindow(QWidget):
   try:
    self.bridge=ThreadingHTTPServer(('127.0.0.1',28743),TradeBridge);self.bridge.lock=threading.Lock();self.bridge.allowed=set(self.searches);self.bridge.data={};self.bridge.commands={};threading.Thread(target=self.bridge.serve_forever,daemon=True).start()
   except OSError:pass
-  layout=QVBoxLayout(self);line=QHBoxLayout();self.url=QLineEdit();self.url.setPlaceholderText('Paste official POE2 trade search URL');line.addWidget(self.url,1);add=QPushButton('Add');add.clicked.connect(self.add);line.addWidget(add);layout.addLayout(line)
+  layout=QVBoxLayout(self);layout.addWidget(TradeTitleBar(self,'Yogiz POE2 Overlay | Trade Settings'));line=QHBoxLayout();self.url=QLineEdit();self.url.setPlaceholderText('Paste official POE2 trade search URL');line.addWidget(self.url,1);add=QPushButton('Add');add.clicked.connect(self.add);line.addWidget(add);layout.addLayout(line)
   line=QHBoxLayout();self.choice=QComboBox();self.choice.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon);self.choice.setMinimumContentsLength(20);line.addWidget(self.choice,1)
   for label,fn in [('Open search',self.open_search),('Remove',self.remove),('Setup & Rules',self.rules)]:
    b=QPushButton(label);b.clicked.connect(fn);line.addWidget(b)
-  layout.addLayout(line);close_settings=QPushButton('Close settings');close_settings.clicked.connect(self.hide);layout.addWidget(close_settings);self.sound=QCheckBox('Sound alerts');layout.addWidget(self.sound);self.popup=QCheckBox('Show window on new listing');self.popup.setChecked(True);layout.addWidget(self.popup);self.setAttribute(Qt.WA_ShowWithoutActivating,True);self.status=QLabel();layout.addWidget(self.status)
-  self.alert=QWidget(None,Qt.Tool|Qt.WindowStaysOnTopHint|Qt.FramelessWindowHint);self.alert.setAttribute(Qt.WA_TranslucentBackground,True);self.alert.setWindowTitle('Yogiz POE2 Overlay | Trade Alerts');self.alert.setAttribute(Qt.WA_ShowWithoutActivating,True);self.alert.resize(380,260);self.alert.setStyleSheet(self.styleSheet());alert_layout=QVBoxLayout(self.alert);close_alert=QPushButton('Close alerts');close_alert.clicked.connect(self.alert.hide);alert_layout.addWidget(close_alert)
+  layout.addLayout(line);self.sound=QCheckBox('Sound alerts');layout.addWidget(self.sound);self.popup=QCheckBox('Show window on new listing');self.popup.setChecked(True);layout.addWidget(self.popup);self.setAttribute(Qt.WA_ShowWithoutActivating,True);self.status=QLabel();layout.addWidget(self.status)
+  self.alert=QWidget(None,Qt.Tool|Qt.WindowStaysOnTopHint|Qt.FramelessWindowHint);self.alert.setAttribute(Qt.WA_TranslucentBackground,True);self.alert.setWindowTitle('Yogiz POE2 Overlay | Trade Alerts');self.alert.setAttribute(Qt.WA_ShowWithoutActivating,True);self.alert.resize(380,260);self.alert.setStyleSheet(self.styleSheet());alert_layout=QVBoxLayout(self.alert);alert_layout.addWidget(TradeTitleBar(self.alert,'Yogiz POE2 Overlay | Trade Alerts'))
   show_alert=QPushButton('Show trade alerts');show_alert.clicked.connect(self.alert.show);layout.addWidget(show_alert)
   scroll=QScrollArea();scroll.setWidgetResizable(True);self.results=QWidget();self.rows=QVBoxLayout(self.results);scroll.setWidget(self.results);alert_layout.addWidget(scroll,1)
   self.refresh_choices();self.timer=QTimer(self);self.timer.timeout.connect(self.refresh);self.timer.start(100)
