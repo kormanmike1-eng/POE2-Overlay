@@ -1,0 +1,807 @@
+{
+  "version": "0.5.5 starter route",
+  "zones": [
+    {
+      "act": "1",
+      "zone": "The Riverbank",
+      "required": [
+        "Defeat Bloated Miller; enter town"
+      ],
+      "bonus": []
+    },
+    {
+      "act": "1",
+      "zone": "Clearfell Encampment",
+      "required": [
+        "Collect starter gem; leave for Clearfell"
+      ],
+      "bonus": []
+    },
+    {
+      "act": "1",
+      "zone": "Clearfell",
+      "required": [
+        "Reach Grelwood"
+      ],
+      "bonus": [
+        "Beira: cold resistance"
+      ]
+    },
+    {
+      "act": "1",
+      "zone": "The Grelwood",
+      "required": [
+        "Locate Una and branch waypoints; return with spikes to unlock Grim Tangle"
+      ],
+      "bonus": []
+    },
+    {
+      "act": "1",
+      "zone": "The Red Vale",
+      "required": [
+        "Collect obelisk items; defeat Rust King; return via town"
+      ],
+      "bonus": []
+    },
+    {
+      "act": "1",
+      "zone": "The Grim Tangle",
+      "required": [
+        "Reach cemetery"
+      ],
+      "bonus": []
+    },
+    {
+      "act": "1",
+      "zone": "Cemetery of the Eternals",
+      "required": [
+        "Collect both tomb keys; defeat Lachlann"
+      ],
+      "bonus": []
+    },
+    {
+      "act": "1",
+      "zone": "Mausoleum of the Praetor",
+      "required": [
+        "Defeat Draven; return to cemetery"
+      ],
+      "bonus": []
+    },
+    {
+      "act": "1",
+      "zone": "Tomb of the Consort",
+      "required": [
+        "Defeat Asinia; return to cemetery"
+      ],
+      "bonus": []
+    },
+    {
+      "act": "1",
+      "zone": "Hunting Grounds",
+      "required": [
+        "Find farmland exit"
+      ],
+      "bonus": [
+        "Crowbell: passive points"
+      ]
+    },
+    {
+      "act": "1",
+      "zone": "Freythorn",
+      "required": [],
+      "bonus": [
+        "Rituals and King in the Mists: Spirit"
+      ]
+    },
+    {
+      "act": "1",
+      "zone": "Ogham Farmlands",
+      "required": [
+        "Reach village"
+      ],
+      "bonus": [
+        "Una's lute: passive points"
+      ]
+    },
+    {
+      "act": "1",
+      "zone": "Ogham Village",
+      "required": [
+        "Defeat Executioner; release Leitis"
+      ],
+      "bonus": [
+        "Smithing tools: salvage unlock"
+      ]
+    },
+    {
+      "act": "1",
+      "zone": "The Manor Ramparts",
+      "required": [
+        "Reach manor"
+      ],
+      "bonus": []
+    },
+    {
+      "act": "1",
+      "zone": "Ogham Manor",
+      "required": [
+        "Defeat Geonor; return to town"
+      ],
+      "bonus": [
+        "Candlemass: life"
+      ]
+    },
+    {
+      "act": "2",
+      "zone": "Vastiri Outskirts",
+      "required": [
+        "Defeat Rathbreaker; reach caravan"
+      ],
+      "bonus": []
+    },
+    {
+      "act": "2",
+      "zone": "The Ardura Caravan",
+      "required": [
+        "Use desert map; collect quest turn-ins"
+      ],
+      "bonus": []
+    },
+    {
+      "act": "2",
+      "zone": "Mawdun Quarry",
+      "required": [
+        "Enter mine"
+      ],
+      "bonus": []
+    },
+    {
+      "act": "2",
+      "zone": "Mawdun Mine",
+      "required": [
+        "Defeat Rudja; rescue Risu"
+      ],
+      "bonus": []
+    },
+    {
+      "act": "2",
+      "zone": "Traitor's Passage",
+      "required": [
+        "Reach gates"
+      ],
+      "bonus": [
+        "Balbala: trial access"
+      ]
+    },
+    {
+      "act": "2",
+      "zone": "The Halani Gates",
+      "required": [
+        "Open gates with Asala; fight Jamanra"
+      ],
+      "bonus": []
+    },
+    {
+      "act": "2",
+      "zone": "Mastodon Badlands",
+      "required": [
+        "Reach Bone Pits"
+      ],
+      "bonus": [
+        "Sun Clan relic"
+      ]
+    },
+    {
+      "act": "2",
+      "zone": "The Bone Pits",
+      "required": [
+        "Defeat Iktab and Ekbab"
+      ],
+      "bonus": []
+    },
+    {
+      "act": "2",
+      "zone": "Keth",
+      "required": [
+        "Reach Lost City"
+      ],
+      "bonus": [
+        "Kabala: passive points; clan relic"
+      ]
+    },
+    {
+      "act": "2",
+      "zone": "The Lost City",
+      "required": [
+        "Reach shrines"
+      ],
+      "bonus": []
+    },
+    {
+      "act": "2",
+      "zone": "Buried Shrines",
+      "required": [
+        "Reach Heart of Keth"
+      ],
+      "bonus": []
+    },
+    {
+      "act": "2",
+      "zone": "The Heart of Keth",
+      "required": [
+        "Defeat Azarian; activate water essence"
+      ],
+      "bonus": []
+    },
+    {
+      "act": "2",
+      "zone": "Valley of the Titans",
+      "required": [
+        "Activate seals"
+      ],
+      "bonus": [
+        "Relic altar: charm bonus"
+      ]
+    },
+    {
+      "act": "2",
+      "zone": "The Titan Grotto",
+      "required": [
+        "Defeat Zalmarath"
+      ],
+      "bonus": []
+    },
+    {
+      "act": "2",
+      "zone": "Deshar",
+      "required": [
+        "Reach Path of Mourning"
+      ],
+      "bonus": [
+        "Fallen Dekhara letter: passive points; trial key"
+      ]
+    },
+    {
+      "act": "2",
+      "zone": "Path of Mourning",
+      "required": [
+        "Reach Spires"
+      ],
+      "bonus": []
+    },
+    {
+      "act": "2",
+      "zone": "The Spires of Deshar",
+      "required": [
+        "Defeat Tor Gul"
+      ],
+      "bonus": [
+        "Garukhan shrine: lightning resistance"
+      ]
+    },
+    {
+      "act": "2",
+      "zone": "Trial of the Sekhemas",
+      "required": [],
+      "bonus": [
+        "First ascendancy"
+      ]
+    },
+    {
+      "act": "2",
+      "zone": "The Dreadnought",
+      "required": [
+        "Reach final encounter"
+      ],
+      "bonus": []
+    },
+    {
+      "act": "2",
+      "zone": "Dreadnought Vanguard",
+      "required": [
+        "Defeat Jamanra; advance to Act 3"
+      ],
+      "bonus": []
+    },
+    {
+      "act": "3",
+      "zone": "Sandswept Marsh",
+      "required": [
+        "Reach encampment"
+      ],
+      "bonus": []
+    },
+    {
+      "act": "3",
+      "zone": "Ziggurat Encampment",
+      "required": [
+        "Collect quests; upgrade flasks"
+      ],
+      "bonus": []
+    },
+    {
+      "act": "3",
+      "zone": "Jungle Ruins",
+      "required": [
+        "Activate beacon"
+      ],
+      "bonus": [
+        "Silverfist: passive points"
+      ]
+    },
+    {
+      "act": "3",
+      "zone": "The Venom Crypts",
+      "required": [
+        "Activate beacon"
+      ],
+      "bonus": [
+        "Poison for Servi: permanent choice"
+      ]
+    },
+    {
+      "act": "3",
+      "zone": "Infested Barrens",
+      "required": [
+        "Find Alva; activate beacon"
+      ],
+      "bonus": []
+    },
+    {
+      "act": "3",
+      "zone": "Chimeral Wetlands",
+      "required": [
+        "Activate beacon; defeat Xyclucian"
+      ],
+      "bonus": []
+    },
+    {
+      "act": "3",
+      "zone": "Temple of Chaos",
+      "required": [],
+      "bonus": [
+        "Trial: ascendancy points"
+      ]
+    },
+    {
+      "act": "3",
+      "zone": "Jiquani's Machinarium",
+      "required": [
+        "Open doors with soul cores"
+      ],
+      "bonus": [
+        "Blackjaw: fire resistance"
+      ]
+    },
+    {
+      "act": "3",
+      "zone": "Jiquani's Sanctum",
+      "required": [
+        "Activate beacon; defeat Zicoatl; collect large core"
+      ],
+      "bonus": []
+    },
+    {
+      "act": "3",
+      "zone": "The Matlan Waterways",
+      "required": [
+        "Drain waterways; activate final beacon"
+      ],
+      "bonus": []
+    },
+    {
+      "act": "3",
+      "zone": "Azak Bog",
+      "required": [],
+      "bonus": [
+        "Ignagduk: Spirit"
+      ]
+    },
+    {
+      "act": "3",
+      "zone": "The Drowned City",
+      "required": [
+        "Reach Apex of Filth"
+      ],
+      "bonus": []
+    },
+    {
+      "act": "3",
+      "zone": "The Molten Vault",
+      "required": [],
+      "bonus": [
+        "Mektul: reforging unlock"
+      ]
+    },
+    {
+      "act": "3",
+      "zone": "Apex of Filth",
+      "required": [
+        "Defeat Queen; collect idol"
+      ],
+      "bonus": []
+    },
+    {
+      "act": "3",
+      "zone": "Temple of Kopec",
+      "required": [
+        "Defeat Ketzuli; avoid sun exposure"
+      ],
+      "bonus": []
+    },
+    {
+      "act": "3",
+      "zone": "Utzaal",
+      "required": [
+        "Defeat Viper Napuatzi"
+      ],
+      "bonus": [
+        "Collect sacrificial heart"
+      ]
+    },
+    {
+      "act": "3",
+      "zone": "Aggorat",
+      "required": [
+        "Reach Black Chambers"
+      ],
+      "bonus": [
+        "Use heart at altar: passive points"
+      ]
+    },
+    {
+      "act": "3",
+      "zone": "The Black Chambers",
+      "required": [
+        "Defeat Doryani; return to town"
+      ],
+      "bonus": []
+    },
+    {
+      "act": "4",
+      "zone": "Kingsmarch",
+      "required": [
+        "Collect quests; sail to islands"
+      ],
+      "bonus": []
+    },
+    {
+      "act": "4",
+      "zone": "Whakapanu Island",
+      "required": [
+        "Collect torn map"
+      ],
+      "bonus": [
+        "Shark fin: defence choice"
+      ]
+    },
+    {
+      "act": "4",
+      "zone": "Singing Caverns",
+      "required": [
+        "Defeat Diamora"
+      ],
+      "bonus": []
+    },
+    {
+      "act": "4",
+      "zone": "Shrike Island",
+      "required": [
+        "Collect torn map; defeat Scourge"
+      ],
+      "bonus": []
+    },
+    {
+      "act": "4",
+      "zone": "Abandoned Prison",
+      "required": [
+        "Find prisoner"
+      ],
+      "bonus": [
+        "Chapel blessing: flask recovery"
+      ]
+    },
+    {
+      "act": "4",
+      "zone": "Isle of Kin",
+      "required": [
+        "Collect torn map; defeat Mimok"
+      ],
+      "bonus": []
+    },
+    {
+      "act": "4",
+      "zone": "Volcanic Warrens",
+      "required": [
+        "Defeat Krutog"
+      ],
+      "bonus": []
+    },
+    {
+      "act": "4",
+      "zone": "Eye of Hinekora",
+      "required": [
+        "Complete tests"
+      ],
+      "bonus": [
+        "Silent Hall: mana"
+      ]
+    },
+    {
+      "act": "4",
+      "zone": "Halls of the Dead",
+      "required": [
+        "Complete trials"
+      ],
+      "bonus": [
+        "Tattoos; Yama: passive points"
+      ]
+    },
+    {
+      "act": "4",
+      "zone": "Trial of the Ancestors",
+      "required": [
+        "Speak to Navali and Hinekora"
+      ],
+      "bonus": [
+        "Passive points"
+      ]
+    },
+    {
+      "act": "4",
+      "zone": "Kedge Bay",
+      "required": [
+        "Collect torn map; defeat Hartlin"
+      ],
+      "bonus": []
+    },
+    {
+      "act": "4",
+      "zone": "Journey's End",
+      "required": [
+        "Destroy totem; defeat Omniphobia"
+      ],
+      "bonus": [
+        "Turn in for passive points"
+      ]
+    },
+    {
+      "act": "4",
+      "zone": "Plunder's Point",
+      "required": [
+        "Deliver maps; complete Runeseeker"
+      ],
+      "bonus": []
+    },
+    {
+      "act": "4",
+      "zone": "Arastas",
+      "required": [
+        "Follow missionary; defeat Torvian"
+      ],
+      "bonus": []
+    },
+    {
+      "act": "4",
+      "zone": "The Excavation",
+      "required": [
+        "Defeat Benedictus"
+      ],
+      "bonus": []
+    },
+    {
+      "act": "4",
+      "zone": "Ngakanu",
+      "required": [
+        "Reach Heart of the Tribe"
+      ],
+      "bonus": []
+    },
+    {
+      "act": "4",
+      "zone": "Heart of the Tribe",
+      "required": [
+        "Defeat Tavakai; unlock interludes"
+      ],
+      "bonus": []
+    },
+    {
+      "act": "I3",
+      "zone": "The Glade",
+      "required": [
+        "Enter Ashen Forest"
+      ],
+      "bonus": []
+    },
+    {
+      "act": "I3",
+      "zone": "Ashen Forest",
+      "required": [
+        "Find ancient monument"
+      ],
+      "bonus": []
+    },
+    {
+      "act": "I3",
+      "zone": "Kriar Village",
+      "required": [
+        "Defeat Lythara"
+      ],
+      "bonus": [
+        "Spirit reward"
+      ]
+    },
+    {
+      "act": "I3",
+      "zone": "Glacial Tarn",
+      "required": [
+        "Reach caves"
+      ],
+      "bonus": [
+        "Yeti tusks: passive points via Hilda"
+      ]
+    },
+    {
+      "act": "I3",
+      "zone": "Howling Caves",
+      "required": [
+        "Defeat Rakkar"
+      ],
+      "bonus": []
+    },
+    {
+      "act": "I3",
+      "zone": "Kriar Peaks",
+      "required": [
+        "Reach ravine"
+      ],
+      "bonus": [
+        "Elder: unique item"
+      ]
+    },
+    {
+      "act": "I3",
+      "zone": "Etched Ravine",
+      "required": [
+        "Defeat Stormgore"
+      ],
+      "bonus": []
+    },
+    {
+      "act": "I3",
+      "zone": "The Cuachic Vault",
+      "required": [
+        "Defeat Zolin and Zelina"
+      ],
+      "bonus": []
+    },
+    {
+      "act": "I1",
+      "zone": "The Refuge",
+      "required": [
+        "Enter farmlands"
+      ],
+      "bonus": []
+    },
+    {
+      "act": "I1",
+      "zone": "Scorched Farmlands",
+      "required": [
+        "Reach Stones of Serle"
+      ],
+      "bonus": []
+    },
+    {
+      "act": "I1",
+      "zone": "Stones of Serle",
+      "required": [
+        "Activate six megaliths"
+      ],
+      "bonus": []
+    },
+    {
+      "act": "I1",
+      "zone": "The Blackwood",
+      "required": [
+        "Reach Holten"
+      ],
+      "bonus": []
+    },
+    {
+      "act": "I1",
+      "zone": "Holten",
+      "required": [
+        "Defeat Sigbert and Godwin; complete both branches"
+      ],
+      "bonus": []
+    },
+    {
+      "act": "I1",
+      "zone": "Wolvenhold",
+      "required": [
+        "Defeat Oswin"
+      ],
+      "bonus": [
+        "Read ledger: passive points"
+      ]
+    },
+    {
+      "act": "I1",
+      "zone": "Holten Estate",
+      "required": [
+        "Defeat Wulfric and Elswyth"
+      ],
+      "bonus": []
+    },
+    {
+      "act": "I2",
+      "zone": "The Khari Bazaar",
+      "required": [
+        "Start interlude"
+      ],
+      "bonus": []
+    },
+    {
+      "act": "I2",
+      "zone": "Khari Crossing",
+      "required": [
+        "Defeat Akthi and Anundr"
+      ],
+      "bonus": [
+        "Speak to Risu: passive points"
+      ]
+    },
+    {
+      "act": "I2",
+      "zone": "Pools of Kathal",
+      "required": [
+        "Reach sanctuary"
+      ],
+      "bonus": []
+    },
+    {
+      "act": "I2",
+      "zone": "Sel Khari Sanctuary",
+      "required": [
+        "Defeat Elzarah"
+      ],
+      "bonus": []
+    },
+    {
+      "act": "I2",
+      "zone": "Skullmaw Stairway",
+      "required": [
+        "Reach Qimah"
+      ],
+      "bonus": [
+        "Molten shrine: life"
+      ]
+    },
+    {
+      "act": "I2",
+      "zone": "Qimah",
+      "required": [
+        "Reach reservoir"
+      ],
+      "bonus": [
+        "Orbala boon"
+      ]
+    },
+    {
+      "act": "I2",
+      "zone": "Qimah Reservoir",
+      "required": [
+        "Defeat Azmadi; interact with Grand Barya"
+      ],
+      "bonus": []
+    },
+    {
+      "act": "End",
+      "zone": "Oriath",
+      "required": [
+        "After all interludes, claim Hooded One reward in Kingsmarch; speak to endgame NPCs"
+      ],
+      "bonus": []
+    }
+  ]
+}

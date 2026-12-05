@@ -1,0 +1,475 @@
+"""Optional POE2 chat macro bar. Each manual activation sends one chat line.
+
+No screen-reading, game memory access, timed commands or macro sequences.
+"""
+import ctypes
+import json
+import os
+import re
+import sys
+import threading
+import time
+from ctypes import wintypes
+from datetime import datetime
+from pathlib import Path
+
+from PySide6.QtCore import Qt, QObject, Signal, QTimer
+from PySide6.QtGui import QFont
+from PySide6.QtWidgets import (QWidget, QHBoxLayout, QVBoxLayout, QLabel, QToolButton,
+    QDialog, QFormLayout, QLineEdit, QComboBox, QPushButton, QListWidget,
+    QDialogButtonBox, QMessageBox, QCheckBox)
+
+ICONS = [('🏠', 'House'), ('💬', 'Chat'), ('👥', 'Party'), ('✉', 'Whisper'),
+         ('💀', 'Skull'), ('⌛', 'Time'), ('🧭', 'Compass'), ('📜', 'Scroll'),
+         ('⚔', 'Swords'), ('⭐', 'Star'), ('🔎', 'Search'), ('🎮', 'Game'),
+         ('🔔', 'Bell'), ('🛡', 'Shield'), ('📍', 'Pin'), ('🚪', 'Exit'),
+         ('⚡', 'Lightning'), ('✦', 'Spark'), ('☑', 'Check'), ('🔧', 'Tools')]
+ICON_SET = {a for a, _ in ICONS}
+DEFAULTS = [
+    {'name': 'Hideout', 'command': '/hideout', 'icon': '🏠', 'hotkey': ''},
+    {'name': 'Remaining', 'command': '/remaining', 'icon': '💀', 'hotkey': ''},
+    {'name': 'Time Played', 'command': '/played', 'icon': '⌛', 'hotkey': ''},
+    {'name': 'Deaths', 'command': '/deaths', 'icon': '⚔', 'hotkey': ''},
+]
+MODS = ['', 'Ctrl+', 'Alt+', 'Shift+', 'Ctrl+Alt+', 'Ctrl+Shift+', 'Alt+Shift+']
+HOTKEYS = [''] + [f'{m}F{n}' for m in MODS for n in range(1, 13)]
+FILE = Path(__file__).resolve().parent / 'chat_macros.json'
+
+
+def validate(items):
+    if not isinstance(items, list) or len(items) > 18:
+        raise ValueError('Use up to 18 chat macros.')
+    result = []
+    used = set()
+    for item in items:
+        if not isinstance(item, dict):
+            raise ValueError('Invalid macro entry.')
+        name = str(item.get('name', '')).strip()[:35]
+        command = str(item.get('command', '')).strip()
+        icon = str(item.get('icon', '💬'))
+        hotkey = str(item.get('hotkey', ''))
+        if not name or not command or len(command) > 180 or '\n' in command or '\r' in command or '\x00' in command:
+            raise ValueError('Each macro needs a name and one single-line chat command (up to 180 characters).')
+        if icon not in ICON_SET:
+            icon = '💬'
+        if hotkey not in HOTKEYS:
+            raise ValueError(f'Unsupported shortcut for {name}.')
+        if hotkey and hotkey in used:
+            raise ValueError(f'Duplicate shortcut: {hotkey}.')
+        used.add(hotkey) if hotkey else None
+        result.append({'name': name, 'command': command, 'icon': icon, 'hotkey': hotkey})
+    return result
+
+
+def load():
+    try:
+        data = json.loads(FILE.read_text(encoding='utf-8-sig'))
+        return {'visible': bool(data.get('visible', False)),
+                'x': int(data.get('x', 400)), 'y': int(data.get('y', 65)),
+                'macros': validate(data.get('macros', DEFAULTS))}
+    except FileNotFoundError:
+        return {'visible': False, 'x': 400, 'y': 65, 'macros': [dict(m) for m in DEFAULTS]}
+    except (ValueError, TypeError, KeyError, OSError) as exc:
+        raise ValueError(f'Could not load chat_macros.json: {exc}') from exc
+
+
+def save(data):
+    data = dict(data)
+    data['macros'] = validate(data['macros'])
+    tmp = FILE.with_suffix('.tmp')
+    if FILE.exists():
+        from shutil import copy2
+        copy2(FILE, FILE.with_name('chat_macros-backup.json'))
+    tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding='utf-8')
+    tmp.replace(FILE)
+
+
+def hotkey_parts(h):
+    bits = h.split('+')
+    if not re.fullmatch(r'F(?:[1-9]|1[012])', bits[-1]):
+        raise ValueError('Invalid hotkey')
+    mod = 0
+    for s in bits[:-1]:
+        mod |= {'Alt': 0x1, 'Ctrl': 0x2, 'Shift': 0x4}[s]
+    return mod | 0x4000, 0x70 + int(bits[-1][1:]) - 1  # MOD_NOREPEAT
+
+
+class HotkeyEvents(QObject):
+    triggered = Signal(int)
+    unavailable = Signal(str)
+
+
+class HotkeyListener:
+    def __init__(self):
+        self.signals = HotkeyEvents()
+        self.thread_id = None
+        self.thread = None
+
+    def start(self, macros):
+        self.stop()
+        if sys.platform != 'win32':
+            return
+        shortcuts = [(i, m['hotkey']) for i, m in enumerate(macros) if m['hotkey']]
+        if not shortcuts:
+            return
+        ready = threading.Event()
+        def worker():
+            u32 = ctypes.windll.user32
+            k32 = ctypes.windll.kernel32
+            self.thread_id = k32.GetCurrentThreadId()
+            # Create the thread message queue before RegisterHotKey / PostThreadMessage.
+            msg = wintypes.MSG()
+            u32.PeekMessageW(ctypes.byref(msg), None, 0, 0, 0)
+            registered = []
+            for idx, hotkey in shortcuts:
+                modifiers, vk = hotkey_parts(hotkey)
+                if u32.RegisterHotKey(None, idx + 200, modifiers, vk):
+                    registered.append(idx + 200)
+                else:
+                    self.signals.unavailable.emit(hotkey)
+            ready.set()
+            try:
+                while u32.GetMessageW(ctypes.byref(msg), None, 0, 0) > 0:
+                    if msg.message == 0x0312:  # WM_HOTKEY
+                        self.signals.triggered.emit(int(msg.wParam) - 200)
+            finally:
+                for idx in registered:
+                    u32.UnregisterHotKey(None, idx)
+                self.thread_id = None
+        self.thread = threading.Thread(target=worker, daemon=True)
+        self.thread.start()
+        ready.wait(timeout=2)
+
+    def stop(self):
+        if sys.platform == 'win32' and self.thread_id:
+            ctypes.windll.user32.PostThreadMessageW(self.thread_id, 0x0012, 0, 0)
+        if self.thread and self.thread.is_alive():
+            self.thread.join(timeout=1)
+        self.thread = None
+        self.thread_id = None
+
+
+# Windows keyboard event structures. Unicode SendInput only, never paste arbitrary clipboard.
+class KEYBDINPUT(ctypes.Structure):
+    _fields_ = [('wVk', wintypes.WORD), ('wScan', wintypes.WORD),
+                ('dwFlags', wintypes.DWORD), ('time', wintypes.DWORD),
+                ('dwExtraInfo', ctypes.c_size_t)]
+class MOUSEINPUT(ctypes.Structure):
+    _fields_ = [('dx', wintypes.LONG), ('dy', wintypes.LONG), ('mouseData', wintypes.DWORD), ('dwFlags', wintypes.DWORD), ('time', wintypes.DWORD), ('dwExtraInfo', ctypes.c_size_t)]
+class HARDWAREINPUT(ctypes.Structure):
+    _fields_ = [('uMsg', wintypes.DWORD), ('wParamL', wintypes.WORD), ('wParamH', wintypes.WORD)]
+class INPUTUNION(ctypes.Union):
+    _fields_ = [('ki', KEYBDINPUT), ('mi', MOUSEINPUT), ('hi', HARDWAREINPUT)]
+class INPUT(ctypes.Structure):
+    _fields_ = [('type', wintypes.DWORD), ('u', INPUTUNION)]
+
+
+def _send(vk=0, scan=0, flags=0):
+    event = INPUT(1, INPUTUNION(ki=KEYBDINPUT(vk, scan, flags, 0, 0)))
+    api = ctypes.WinDLL('user32', use_last_error=True).SendInput
+    api.argtypes = [wintypes.UINT, ctypes.POINTER(INPUT), ctypes.c_int]
+    api.restype = wintypes.UINT
+    ctypes.set_last_error(0)
+    if api(1, ctypes.byref(event), ctypes.sizeof(INPUT)) != 1:
+        raise OSError(f'Windows rejected keyboard input (error {ctypes.get_last_error()}). Run both apps with the same permissions.')
+
+
+def _tap(vk):
+    _send(vk=vk)
+    _send(vk=vk, flags=2)
+
+
+def _type(text):
+    # UTF-16 code units, including surrogate pairs for symbols.
+    raw = text.encode('utf-16-le')
+    for j in range(0, len(raw), 2):
+        unit = int.from_bytes(raw[j:j + 2], 'little')
+        _send(scan=unit, flags=4)
+        _send(scan=unit, flags=6)
+
+
+def game_window():
+    if sys.platform != 'win32':
+        return 0
+    u32 = ctypes.windll.user32
+    found = []
+    callback_type = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+    def inspect(hwnd, _):
+        if not u32.IsWindowVisible(hwnd):
+            return True
+        count = u32.GetWindowTextLengthW(hwnd)
+        if count < 8:
+            return True
+        buf = ctypes.create_unicode_buffer(count + 1)
+        u32.GetWindowTextW(hwnd, buf, count + 1)
+        if 'path of exile 2' in buf.value.casefold():
+            found.append(hwnd)
+            return False
+        return True
+    fn = callback_type(inspect)
+    u32.EnumWindows(fn, 0)
+    return found[0] if found else 0
+
+
+def send_chat(command, from_hotkey=False):
+    if sys.platform != 'win32':
+        raise RuntimeError('Chat sending is available on Windows only.')
+    command = validate([{'name': 'Command', 'command': command, 'icon': '💬', 'hotkey': ''}])[0]['command']
+    hwnd = game_window()
+    if not hwnd:
+        raise RuntimeError('Path of Exile 2 is not running in a visible window.')
+    u32 = ctypes.windll.user32
+    current = u32.GetForegroundWindow()
+    if from_hotkey and current != hwnd:
+        # Hotkeys must never steal focus from another app.
+        return False
+    if current != hwnd:
+        u32.SetForegroundWindow(hwnd)
+        time.sleep(.12)
+        if u32.GetForegroundWindow() != hwnd:
+            raise RuntimeError('Could not focus POE2. Click the game window and try again.')
+    _tap(0x0D)
+    time.sleep(.055)
+    _type(command)
+    time.sleep(.035)
+    _tap(0x0D)
+    return True
+
+
+class Editor(QDialog):
+    def __init__(self, data, parent=None):
+        super().__init__(parent)
+        self.setWindowTitle('Yogiz Chat Macros')
+        self.setMinimumSize(490, 390)
+        self.setStyleSheet('QDialog{background:#202020;color:white;} QLabel,QCheckBox{color:white;} '
+            'QLineEdit,QListWidget,QComboBox{background:#303030;color:white;border:1px solid #666;padding:4px;} '
+            'QPushButton{background:#333;color:white;border:1px solid #555;padding:6px;}')
+        self.items = [dict(m) for m in data['macros']]
+        root = QVBoxLayout(self)
+        self.show_box = QCheckBox('Show floating macro icon bar')
+        self.show_box.setChecked(data['visible'])
+        root.addWidget(self.show_box)
+        root.addWidget(QLabel('Pick a macro, then edit its name, command, icon or shortcut.'))
+        row = QHBoxLayout(); root.addLayout(row)
+        left = QVBoxLayout(); row.addLayout(left, 1)
+        self.list = QListWidget(); left.addWidget(self.list)
+        add = QPushButton('+ Add'); delete = QPushButton('Remove')
+        left.addWidget(add); left.addWidget(delete)
+        form = QFormLayout(); row.addLayout(form, 2)
+        self.name = QLineEdit(); self.command = QLineEdit()
+        self.command.setPlaceholderText('/hideout or another single chat line')
+        self.icon = QComboBox()
+        for emoji, name in ICONS:
+            self.icon.addItem(f'{emoji}  {name}', emoji)
+        self.hotkey = QComboBox()
+        self.hotkey.addItems(HOTKEYS)
+        form.addRow('Label', self.name)
+        form.addRow('Chat command', self.command)
+        form.addRow('Icon', self.icon)
+        form.addRow('Keybind', self.hotkey)
+        root.addWidget(QLabel('Each click or hotkey sends one chat line. Only active while POE2 is focused.'))
+        buttons = QDialogButtonBox(QDialogButtonBox.Save | QDialogButtonBox.Cancel)
+        root.addWidget(buttons)
+        buttons.accepted.connect(self.confirm)
+        buttons.rejected.connect(self.reject)
+        add.clicked.connect(self.add)
+        delete.clicked.connect(self.remove)
+        self.list.currentRowChanged.connect(self.choose)
+        self.name.textEdited.connect(self.write_current)
+        self.command.textEdited.connect(self.write_current)
+        self.icon.currentIndexChanged.connect(self.write_current)
+        self.hotkey.currentIndexChanged.connect(self.write_current)
+        self._loading = False
+        self.populate()
+
+    def populate(self, select=0):
+        self.list.clear()
+        for m in self.items:
+            self.list.addItem(f"{m['icon']} {m['name']}")
+        if self.items:
+            self.list.setCurrentRow(min(select, len(self.items) - 1))
+
+    def choose(self, idx):
+        self._loading = True
+        enabled = 0 <= idx < len(self.items)
+        for control in (self.name, self.command, self.icon, self.hotkey):
+            control.setEnabled(enabled)
+        if enabled:
+            m = self.items[idx]
+            self.name.setText(m['name'])
+            self.command.setText(m['command'])
+            self.icon.setCurrentIndex(max(0, self.icon.findData(m['icon'])))
+            self.hotkey.setCurrentText(m['hotkey'])
+        else:
+            self.name.clear(); self.command.clear()
+        self._loading = False
+
+    def write_current(self, *_):
+        if self._loading:
+            return
+        idx = self.list.currentRow()
+        if idx < 0:
+            return
+        self.items[idx] = {'name': self.name.text(), 'command': self.command.text(),
+                           'icon': self.icon.currentData(), 'hotkey': self.hotkey.currentText()}
+        self.list.item(idx).setText(f"{self.items[idx]['icon']} {self.items[idx]['name']}")
+
+    def add(self):
+        if len(self.items) >= 18:
+            QMessageBox.information(self, 'Macro limit', 'Maximum of 18 macros.'); return
+        self.items.append({'name': 'New macro', 'command': '/remaining', 'icon': '💬', 'hotkey': ''})
+        self.populate(len(self.items) - 1)
+
+    def remove(self):
+        idx = self.list.currentRow()
+        if idx >= 0:
+            self.items.pop(idx)
+            self.populate(min(idx, len(self.items) - 1))
+
+    def confirm(self):
+        try:
+            self.items = validate(self.items)
+        except ValueError as exc:
+            QMessageBox.warning(self, 'Invalid macro', str(exc))
+            return
+        self.accept()
+
+
+class Bar(QWidget):
+    def __init__(self, owner):
+        super().__init__(None)
+        self.owner = owner
+        self.data = load()
+        self.listener = HotkeyListener()
+        self.listener.signals.triggered.connect(self.on_hotkey)
+        self.listener.signals.unavailable.connect(self.warn_hotkey)
+        self.setWindowTitle('Yogiz Chat Macros')
+        self.setWindowFlags(Qt.Tool | Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint)
+        self.setAttribute(Qt.WA_TranslucentBackground)
+        self.setStyleSheet('QWidget#panel{background:#222;border:1px solid #666;border-radius:6px;} '
+            'QToolButton{background:#333;color:white;border:1px solid #444;border-radius:4px;padding:3px;} '
+            'QToolButton:hover{background:#555;} QLabel{color:#ddd;}')
+        self.move(self.data['x'], self.data['y'])
+        self.rebuild()
+        self.hotkeys_active = False
+        self.focus_timer = QTimer(self)
+        self.focus_timer.setInterval(500)
+        self.focus_timer.timeout.connect(self.update_hotkeys)
+        self.focus_timer.start()
+        self.update_hotkeys()
+        if self.data['visible']:
+            self.show()
+
+    def rebuild(self):
+        old = self.layout()
+        if old:
+            QWidget().setLayout(old)
+        layout = QHBoxLayout(self)
+        layout.setContentsMargins(5, 5, 5, 5)
+        layout.setSpacing(3)
+        drag = QLabel('⠿'); drag.setCursor(Qt.SizeAllCursor); drag.setToolTip('Drag macro bar')
+        drag.mousePressEvent = self.drag_start
+        drag.mouseMoveEvent = self.drag_move
+        drag.mouseReleaseEvent = self.drag_end
+        layout.addWidget(drag)
+        for idx, item in enumerate(self.data['macros']):
+            btn = QToolButton()
+            btn.setText(item['icon'])
+            btn.setFont(QFont('Segoe UI Emoji', 16))
+            btn.setFixedSize(37, 37)
+            btn.setToolTip(f"{item['name']}\n{item['command']}\n{item['hotkey'] or 'Click only'}")
+            btn.clicked.connect(lambda _checked=False, i=idx: self.activate(i, False))
+            layout.addWidget(btn)
+        edit = QToolButton(); edit.setText('⚙'); edit.setToolTip('Edit chat macros')
+        edit.setFixedSize(26, 37)
+        edit.clicked.connect(self.configure)
+        layout.addWidget(edit)
+        close = QToolButton(); close.setText('×'); close.setToolTip('Hide macro bar')
+        close.setFixedSize(20, 37)
+        close.clicked.connect(self.hide_bar)
+        layout.addWidget(close)
+        self.adjustSize()
+
+    def drag_start(self, event):
+        if event.button() == Qt.LeftButton:
+            self._drag = event.globalPosition().toPoint() - self.pos()
+
+    def drag_move(self, event):
+        if event.buttons() & Qt.LeftButton and hasattr(self, '_drag'):
+            self.move(event.globalPosition().toPoint() - self._drag)
+
+    def drag_end(self, event):
+        if hasattr(self, '_drag'):
+            del self._drag
+            self.persist()
+
+    def persist(self):
+        self.data['x'], self.data['y'] = self.x(), self.y()
+        save(self.data)
+
+    def hide_bar(self):
+        self.data['visible'] = False
+        self.persist()
+        self.hide()
+
+    def toggle_bar(self):
+        self.data['visible'] = not self.isVisible()
+        if self.data['visible']:
+            self.show(); self.raise_()
+        else:
+            self.hide()
+        self.persist()
+
+    def update_hotkeys(self):
+        # Register only when POE2 has keyboard focus, so shortcuts aren't stolen
+        # from browsers, editors, or other applications.
+        if sys.platform != 'win32':
+            return
+        hwnd = game_window()
+        focused = bool(hwnd and ctypes.windll.user32.GetForegroundWindow() == hwnd)
+        if focused != self.hotkeys_active:
+            if focused:
+                self.listener.start(self.data['macros'])
+            else:
+                self.listener.stop()
+            self.hotkeys_active = focused
+
+    def on_hotkey(self, idx):
+        if 0 <= idx < len(self.data['macros']):
+            self.activate(idx, True)
+
+    def warn_hotkey(self, hotkey):
+        # A key may already be claimed by Windows or another application.
+        print(f'Chat macro hotkey unavailable: {hotkey}', file=sys.stderr)
+
+    def activate(self, idx, from_hotkey):
+        try:
+            send_chat(self.data['macros'][idx]['command'], from_hotkey)
+        except Exception as exc:
+            if not from_hotkey:
+                QMessageBox.warning(self, 'Chat macro', str(exc))
+
+    def configure(self):
+        editor = Editor(self.data, self.owner)
+        if editor.exec() != QDialog.Accepted:
+            return
+        self.data['macros'] = editor.items
+        self.data['visible'] = editor.show_box.isChecked()
+        self.persist()
+        self.rebuild()
+        self.hotkeys_active = False
+        self.focus_timer = QTimer(self)
+        self.focus_timer.setInterval(500)
+        self.focus_timer.timeout.connect(self.update_hotkeys)
+        self.focus_timer.start()
+        self.update_hotkeys()
+        if self.data['visible']:
+            self.show(); self.raise_()
+        else:
+            self.hide()
+
+    def shutdown(self):
+        self.focus_timer.stop()
+        self.listener.stop()
+        self.persist()
+        self.hide()
