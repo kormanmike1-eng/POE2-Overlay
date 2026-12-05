@@ -100,7 +100,7 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           $pin = Get-Content -LiteralPath 'price-engine-pin.json' -Raw | ConvertFrom-Json
-          $engineArchive = "price-engine-$($pin.tag)-$($pin.commit.Substring(0,8))-y2.zip"
+          $engineArchive = "price-engine-$($pin.tag)-$($pin.commit.Substring(0,8))-y3.zip"
           $files = @('currency_engine.py','currency_flipper.py','campaign.json','campaign.py','chat_macros.py','install.ps1','log_discovery.py','overlay_v29.pyw','poe2.ico','source_checks.py','twitch_player_v11.pyw','ui.ps1','updater.py','README.txt','trade-extension','price-engine-pin.json',$engineArchive)
           foreach ($file in $files) { if (!(Test-Path -LiteralPath $file)) { throw "Missing payload file: $file" } }
           Compress-Archive -Path $files -DestinationPath payload.zip -Force
