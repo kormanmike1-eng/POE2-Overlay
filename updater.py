@@ -3,7 +3,7 @@ from pathlib import Path
 from PySide6.QtCore import QObject,Signal
 from PySide6.QtWidgets import QMessageBox
 import threading
-VERSION=35
+VERSION=36
 REPO='kormanmike1-eng/POE2-Overlay'
 class Updater(QObject):
     result=Signal(object,bool)
