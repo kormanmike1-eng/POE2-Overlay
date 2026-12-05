@@ -58,7 +58,7 @@ class TradeWindow(QWidget):
   line=QHBoxLayout();self.choice=QComboBox();line.addWidget(self.choice,1)
   for label,fn in [('Open search',self.open_search),('Remove',self.remove),('Setup & Rules',self.rules)]:
    b=QPushButton(label);b.clicked.connect(fn);line.addWidget(b)
-  layout.addLayout(line);self.sound=QCheckBox('Sound alerts');layout.addWidget(self.sound);self.status=QLabel();layout.addWidget(self.status)
+  layout.addLayout(line);self.sound=QCheckBox('Sound alerts');layout.addWidget(self.sound);self.popup=QCheckBox('Show window on new listing');self.popup.setChecked(True);layout.addWidget(self.popup);self.setAttribute(Qt.WA_ShowWithoutActivating,True);self.status=QLabel();layout.addWidget(self.status)
   scroll=QScrollArea();scroll.setWidgetResizable(True);self.results=QWidget();self.rows=QVBoxLayout(self.results);scroll.setWidget(self.results);layout.addWidget(scroll,1)
   self.refresh_choices();self.timer=QTimer(self);self.timer.timeout.connect(self.refresh);self.timer.start(500)
  def rules(self):QMessageBox.information(self,'Yogiz POE2 Overlay | Trade Setup & Rules',TRADE_RULES)
@@ -103,6 +103,9 @@ class TradeWindow(QWidget):
     if key not in self.seen:
      self.seen.add(key)
      if self.sound.isChecked():QApplication.beep()
+     if self.popup.isChecked():
+      if self.isMinimized():self.setWindowState(self.windowState() & ~Qt.WindowMinimized)
+      self.show();self.raise_()
     b=QPushButton(str(item['price'])+' '+str(item['currency'])+' | Go to Hideout');b.clicked.connect(lambda checked=False,u=u,i=item['id']:self.go(u,i));self.rows.addWidget(b)
   self.rows.addStretch()
 
