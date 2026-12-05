@@ -1,0 +1,86 @@
+import json,time,urllib.request,threading
+from pathlib import Path
+from PySide6.QtCore import Qt,QTimer,Signal
+from PySide6.QtWidgets import *
+from currency_engine import BASE,name,graph,scan
+ROOT=Path(__file__).resolve().parent
+CACHE=ROOT/'currency_snapshot.json'
+SETTINGS=ROOT/'currency_settings.json'
+class CurrencyFlipper(QWidget):
+    loaded=Signal(object,str)
+    def __init__(self,titlebar):
+        super().__init__(None,Qt.Tool|Qt.WindowStaysOnTopHint|Qt.FramelessWindowHint)
+        self.setAttribute(Qt.WA_TranslucentBackground)
+        self.setWindowTitle('Yogiz POE2 Overlay | Currency Flipper')
+        self.setStyleSheet('QWidget{color:white;background:transparent} QPushButton,QComboBox,QSpinBox,QTreeWidget{background:#252525;color:white} QHeaderView::section{background:#333;color:white}')
+        self.resize(720,440);self.snapshot={};self.busy=False;self.last_request=0
+        try:self.settings=json.loads(SETTINGS.read_text())
+        except Exception:self.settings={}
+        l=QVBoxLayout(self);l.addWidget(titlebar(self,'Yogiz POE2 Overlay | Currency Flipper'))
+        row=QHBoxLayout();l.addLayout(row)
+        self.league=QComboBox();row.addWidget(self.league)
+        self.refresh=QPushButton('Refresh');row.addWidget(self.refresh)
+        self.auto=QCheckBox('Auto refresh');self.auto.setChecked(True);row.addWidget(self.auto)
+        row=QHBoxLayout();l.addLayout(row)
+        self.currency=QComboBox();self.currency.addItems(['All','Divine','Exalted','Chaos']);row.addWidget(self.currency)
+        row.addWidget(QLabel('Capital'));self.capital=QSpinBox();self.capital.setRange(1,1000000);row.addWidget(self.capital)
+        row.addWidget(QLabel('Min ROI %'));self.minimum=QSpinBox();self.minimum.setRange(0,1000000);self.minimum.setValue(50);row.addWidget(self.minimum)
+        self.sort=QComboBox();self.sort.addItems(['ROI','Profit (same currency)','Volume']);row.addWidget(self.sort)
+        self.status=QLabel('GGG: waiting');self.status.setWordWrap(True);l.addWidget(self.status)
+        self.rates=QLabel();self.rates.setWordWrap(True);l.addWidget(self.rates)
+        self.tree=QTreeWidget();self.tree.setHeaderLabels(['Historical route','ROI','Profit','Volume']);l.addWidget(self.tree)
+        warning=QLabel('Historical aggregate ratios only. Directional quotes unavailable. Verify every trade at Ange. Other providers not connected.');warning.setWordWrap(True);l.addWidget(warning)
+        self.loaded.connect(self.accept_data);self.refresh.clicked.connect(self.fetch)
+        for control in (self.league,self.currency,self.sort):control.currentIndexChanged.connect(self.calculate)
+        for control in (self.capital,self.minimum):control.valueChanged.connect(self.calculate)
+        self.timer=QTimer(self);self.timer.timeout.connect(lambda:self.fetch() if self.auto.isChecked() else None);self.timer.start(60000)
+        try:self.accept_data(json.loads(CACHE.read_text()),'Cached GGG snapshot')
+        except Exception:pass
+        self.fetch()
+    def fetch(self):
+        if self.busy or time.time()-self.last_request<60:return
+        self.busy=True;self.last_request=time.time();self.refresh.setEnabled(False)
+        def worker():
+            try:
+                hour=int(time.time())//3600*3600
+                stamp=hour-3600
+                if self.snapshot.get('hour')==stamp:
+                    self.loaded.emit(self.snapshot,'GGG: cached latest completed hour');return
+                req=urllib.request.Request('https://web.poecdn.com/api/currency-exchange/poe2/'+str(stamp),headers={'User-Agent':'Yogiz POE2 Overlay Currency Flipper/1.0'})
+                with urllib.request.urlopen(req,timeout=25) as f:data=json.load(f)
+                if not data.get('markets'):raise ValueError('No completed markets returned yet')
+                data['hour']=stamp
+                tmp=CACHE.with_suffix('.tmp');tmp.write_text(json.dumps(data));tmp.replace(CACHE)
+                self.loaded.emit(data,'GGG: historical snapshot')
+            except Exception as exc:self.loaded.emit({},'GGG unavailable: '+str(exc))
+        threading.Thread(target=worker,daemon=True).start()
+    def accept_data(self,data,status):
+        self.busy=False;self.refresh.setEnabled(True)
+        if data:
+            self.snapshot=data
+            selected=self.league.currentText() or self.settings.get('league','')
+            leagues=sorted({m['league'] for m in data['markets'] if 'league' in m})
+            self.league.blockSignals(True);self.league.clear();self.league.addItems(leagues)
+            default=next((x for x in leagues if x!='Standard' and not any(t in x.lower() for t in ('hardcore','ssf'))),leagues[0] if leagues else '')
+            self.league.setCurrentText(selected if selected in leagues else default);self.league.blockSignals(False)
+        self.status.setText(status+(' | '+time.strftime('%Y-%m-%d %H:%M UTC',time.gmtime(self.snapshot['hour'])) if 'hour' in self.snapshot else ''))
+        self.calculate()
+    def calculate(self,*_):
+        league=self.league.currentText()
+        if not league:return
+        self.settings['league']=league
+        try:SETTINGS.write_text(json.dumps(self.settings))
+        except OSError:pass
+        edges=graph(self.snapshot.get('markets',[]),league)
+        self.rates.setText(' | '.join(name(a)+' = '+(format(float(edges[a,b][0]),'.3g') if (a,b) in edges else 'N/A')+' '+name(b) for a,b in ((BASE[0],BASE[1]),(BASE[0],BASE[2]),(BASE[1],BASE[2]))))
+        starts=BASE if self.currency.currentIndex()==0 else (BASE[self.currency.currentIndex()-1],)
+        rows=scan(edges,self.capital.value(),self.minimum.value(),starts)
+        if self.sort.currentIndex()==1 and len(starts)==1:rows.sort(key=lambda r:r['profit'] if r['route'][-1]==starts[0] else 0,reverse=True)
+        elif self.sort.currentIndex()==2:rows.sort(key=lambda r:r['volume'],reverse=True)
+        self.tree.clear()
+        for r in rows[:10]:
+            route=r['route'];label=' > '.join(name(x) for x in route)
+            item=QTreeWidgetItem([label,f"{r['roi']:.1f}%",f"{r['profit']:.2f} {name(route[-1])}",str(r['volume'])]);self.tree.addTopLevelItem(item)
+            for a,c,b,q in r['steps']:item.addChild(QTreeWidgetItem([f'Pay {c} {name(a)}; receive {q} {name(b)}']))
+            item.addChild(QTreeWidgetItem(['Low confidence: historical averages; no directional quote']))
+        if not rows:self.tree.addTopLevelItem(QTreeWidgetItem(['No matching historical routes']))
