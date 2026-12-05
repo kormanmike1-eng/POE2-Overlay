@@ -69,7 +69,7 @@ class TradeWindow(QWidget):
   self.alert=QWidget(None,Qt.Tool|Qt.WindowStaysOnTopHint);self.alert.setWindowTitle('Yogiz POE2 Overlay | Trade Alerts');self.alert.setAttribute(Qt.WA_ShowWithoutActivating,True);self.alert.resize(380,260);self.alert.setStyleSheet(self.styleSheet());alert_layout=QVBoxLayout(self.alert)
   show_alert=QPushButton('Show trade alerts');show_alert.clicked.connect(self.alert.show);layout.addWidget(show_alert)
   scroll=QScrollArea();scroll.setWidgetResizable(True);self.results=QWidget();self.rows=QVBoxLayout(self.results);scroll.setWidget(self.results);alert_layout.addWidget(scroll,1)
-  self.refresh_choices();self.timer=QTimer(self);self.timer.timeout.connect(self.refresh);self.timer.start(500)
+  self.refresh_choices();self.timer=QTimer(self);self.timer.timeout.connect(self.refresh);self.timer.start(100)
  def rules(self):QMessageBox.information(self,'Yogiz POE2 Overlay | Trade Setup & Rules',TRADE_RULES)
  def refresh_choices(self):
   self.choice.clear();self.choice.addItems(self.searches)
@@ -117,6 +117,7 @@ class TradeWindow(QWidget):
       self.alert.show();self.alert.raise_()
     name=QLabel(str(item.get('name') or 'Unknown item'));name.setTextFormat(Qt.PlainText);name.setWordWrap(True);self.rows.addWidget(name)
     b=QPushButton(str(item['price'])+' '+str(item['currency'])+' | Go to Hideout');b.clicked.connect(lambda checked=False,u=u,i=item['id']:self.go(u,i));self.rows.addWidget(b)
+  if not any(items for _,_,items in view):self.rows.addWidget(QLabel('Waiting for new available listings…'))
   self.rows.addStretch()
 
 class Overlay(QWidget):
