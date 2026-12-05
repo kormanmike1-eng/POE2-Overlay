@@ -182,7 +182,7 @@ class Guide(QWidget):
         btn=QPushButton('Select installation folder (fallback)'); btn.clicked.connect(self.pick_folder); panel.addWidget(btn)
         btn=QPushButton('Scan for log again'); btn.clicked.connect(self.find_log); panel.addWidget(btn)
         self.follow=QCheckBox('Automatically follow the current zone'); self.follow.setChecked(self.s.get('follow',True)); self.follow.toggled.connect(self.save); panel.addWidget(self.follow)
-        self.auto_show=QCheckBox('Automatically open guide in campaign zones'); self.auto_show.setChecked(self.s.get('auto_show',True)); panel.addWidget(self.auto_show)
+        self.auto_show=QCheckBox('Automatically open guide in campaign zones'); self.auto_show.setChecked(self.s.get('campaign_auto_open_opt_in',False)); panel.addWidget(self.auto_show)
         self.mode=QComboBox(); self.mode.addItems(['Fast + permanent rewards','Speedrun: required only']); self.mode.setCurrentIndex(self.s.get('mode',0) if self.s.get('mode',0) in (0,1) else 0); panel.addWidget(self.mode)
         self.zone=QComboBox(); panel.addWidget(self.zone); self.zone.currentIndexChanged.connect(self.render); self.mode.currentIndexChanged.connect(self.on_mode)
         form=QFormLayout(); panel.addLayout(form)
@@ -505,7 +505,7 @@ class Guide(QWidget):
 
     def save(self, *_):
         self.s.update(reward_act=self.reward_act,reward_dismissed=sorted(self.reward_dismissed),reward_alerts=self.reward_alerts.isChecked(),act_times=self.times,timing_act=self.timing_act,timer_visible=self.timer_visible.isChecked(),done=sorted(self.done), pos=[self.x(), self.y()], size=[self.width(), self.height()],
-                      font=self.font_size.value(), tips=self.show_tips.isChecked(), index=self.zone.currentIndex(), mode=self.mode.currentIndex(), follow=self.follow.isChecked(), auto_show=self.auto_show.isChecked())
+                      font=self.font_size.value(), tips=self.show_tips.isChecked(), index=self.zone.currentIndex(), mode=self.mode.currentIndex(), follow=self.follow.isChecked(), auto_show=self.auto_show.isChecked(), campaign_auto_open_opt_in=self.auto_show.isChecked())
         try:
             tmp = STATE.with_suffix('.tmp')
             tmp.write_text(json.dumps(self.s, ensure_ascii=False, indent=2), encoding='utf-8')
