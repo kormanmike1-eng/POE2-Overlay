@@ -53,7 +53,7 @@ class TradeBridge(BaseHTTPRequestHandler):
   except Exception:self.send_error(400)
 class TradeWindow(QWidget):
  def __init__(self,parent):
-  super().__init__(None,Qt.Window|Qt.WindowStaysOnTopHint);self.parent_overlay=parent;self.setWindowTitle('Yogiz POE2 Overlay | Trade Settings');self.resize(540,400)
+  super().__init__(None,Qt.Window|Qt.WindowStaysOnTopHint|Qt.FramelessWindowHint);self.setAttribute(Qt.WA_TranslucentBackground,True);self.parent_overlay=parent;self.setWindowTitle('Yogiz POE2 Overlay | Trade Settings');self.resize(540,400)
   self.setStyleSheet('QWidget{background:transparent;color:white} QPushButton,QLineEdit,QComboBox{background:#383838;color:white;padding:5px} QComboBox QAbstractItemView{background:#303030;color:white}')
   self.file=path.parent/'trade_searches.json';self.searches=[];self.seen=set();self.last_view=None;self.bridge=None
   try:self.searches=list(dict.fromkeys(trade_url(u) for u in json.loads(self.file.read_text()) if isinstance(u,str) and trade_url(u)))
@@ -62,11 +62,11 @@ class TradeWindow(QWidget):
    self.bridge=ThreadingHTTPServer(('127.0.0.1',28743),TradeBridge);self.bridge.lock=threading.Lock();self.bridge.allowed=set(self.searches);self.bridge.data={};self.bridge.commands={};threading.Thread(target=self.bridge.serve_forever,daemon=True).start()
   except OSError:pass
   layout=QVBoxLayout(self);line=QHBoxLayout();self.url=QLineEdit();self.url.setPlaceholderText('Paste official POE2 trade search URL');line.addWidget(self.url,1);add=QPushButton('Add');add.clicked.connect(self.add);line.addWidget(add);layout.addLayout(line)
-  line=QHBoxLayout();self.choice=QComboBox();line.addWidget(self.choice,1)
+  line=QHBoxLayout();self.choice=QComboBox();self.choice.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon);self.choice.setMinimumContentsLength(20);line.addWidget(self.choice,1)
   for label,fn in [('Open search',self.open_search),('Remove',self.remove),('Setup & Rules',self.rules)]:
    b=QPushButton(label);b.clicked.connect(fn);line.addWidget(b)
-  layout.addLayout(line);self.sound=QCheckBox('Sound alerts');layout.addWidget(self.sound);self.popup=QCheckBox('Show window on new listing');self.popup.setChecked(True);layout.addWidget(self.popup);self.setAttribute(Qt.WA_ShowWithoutActivating,True);self.status=QLabel();layout.addWidget(self.status)
-  self.alert=QWidget(None,Qt.Tool|Qt.WindowStaysOnTopHint);self.alert.setWindowTitle('Yogiz POE2 Overlay | Trade Alerts');self.alert.setAttribute(Qt.WA_ShowWithoutActivating,True);self.alert.resize(380,260);self.alert.setStyleSheet(self.styleSheet());alert_layout=QVBoxLayout(self.alert)
+  layout.addLayout(line);close_settings=QPushButton('Close settings');close_settings.clicked.connect(self.hide);layout.addWidget(close_settings);self.sound=QCheckBox('Sound alerts');layout.addWidget(self.sound);self.popup=QCheckBox('Show window on new listing');self.popup.setChecked(True);layout.addWidget(self.popup);self.setAttribute(Qt.WA_ShowWithoutActivating,True);self.status=QLabel();layout.addWidget(self.status)
+  self.alert=QWidget(None,Qt.Tool|Qt.WindowStaysOnTopHint|Qt.FramelessWindowHint);self.alert.setAttribute(Qt.WA_TranslucentBackground,True);self.alert.setWindowTitle('Yogiz POE2 Overlay | Trade Alerts');self.alert.setAttribute(Qt.WA_ShowWithoutActivating,True);self.alert.resize(380,260);self.alert.setStyleSheet(self.styleSheet());alert_layout=QVBoxLayout(self.alert);close_alert=QPushButton('Close alerts');close_alert.clicked.connect(self.alert.hide);alert_layout.addWidget(close_alert)
   show_alert=QPushButton('Show trade alerts');show_alert.clicked.connect(self.alert.show);layout.addWidget(show_alert)
   scroll=QScrollArea();scroll.setWidgetResizable(True);self.results=QWidget();self.rows=QVBoxLayout(self.results);scroll.setWidget(self.results);alert_layout.addWidget(scroll,1)
   self.refresh_choices();self.timer=QTimer(self);self.timer.timeout.connect(self.refresh);self.timer.start(100)
@@ -239,7 +239,7 @@ class WindowTransparency(QObject):
   if event.type()==QEvent.Show and isinstance(obj,QWidget) and obj.isWindow():
    obj.setWindowOpacity(1.0)
    obj.setAttribute(Qt.WA_TranslucentBackground,True)
-   obj.setStyleSheet(obj.styleSheet()+'\nQWidget#'+ 'transparentOverlayWindow'+' { background: transparent; }')
+   if obj.objectName()!='transparentOverlayWindow':obj.setStyleSheet(obj.styleSheet()+'\nQWidget#transparentOverlayWindow { background: transparent; }')
    obj.setObjectName('transparentOverlayWindow')
    obj.setAutoFillBackground(False)
   return False
