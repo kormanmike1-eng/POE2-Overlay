@@ -1,6 +1,8 @@
 name: Build Windows release
 on:
   workflow_dispatch:
+  schedule:
+    - cron: '17 */3 * * *'
   pull_request:
     branches: [main]
   push:
@@ -29,15 +31,23 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - name: Check upstream stable pricing release
+        if: github.event_name == 'schedule'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ./price-engine/check-upstream.ps1
       - uses: actions/setup-go@v5
+        if: env.SKIP_BUILD != 'true'
         with:
           go-version: '1.24'
           cache: false
       - uses: actions/setup-node@v6
+        if: env.SKIP_BUILD != 'true'
         with:
           node-version: 24
       - name: Select next release version
-        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        if: env.SKIP_BUILD != 'true' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
@@ -68,6 +78,7 @@ jobs:
         run: |
           'RELEASE_EXE=YogizPoe2Overlay_Setup_IntegrationTest.exe' >> $env:GITHUB_ENV
       - name: Validate Python syntax
+        if: env.SKIP_BUILD != 'true'
         shell: pwsh
         run: |
           python -m unittest test_currency_engine
@@ -80,13 +91,17 @@ jobs:
           [void][System.Management.Automation.Language.Parser]::ParseFile((Join-Path $PWD 'install.ps1'),[ref]$tokens,[ref]$errors)
           if ($errors.Count) { throw ($errors | Out-String) }
       - name: Build pinned upstream price engine
+        if: env.SKIP_BUILD != 'true'
         shell: pwsh
         run: ./price-engine/build.ps1
       - name: Build installer
+        if: env.SKIP_BUILD != 'true'
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          $files = @('currency_engine.py','currency_flipper.py','campaign.json','campaign.py','chat_macros.py','install.ps1','log_discovery.py','overlay_v29.pyw','poe2.ico','source_checks.py','twitch_player_v11.pyw','ui.ps1','updater.py','README.txt','trade-extension','price-engine-v0.16.3-y1.zip')
+          $pin = Get-Content -LiteralPath 'price-engine-pin.json' -Raw | ConvertFrom-Json
+          $engineArchive = "price-engine-$($pin.tag)-$($pin.commit.Substring(0,8))-y1.zip"
+          $files = @('currency_engine.py','currency_flipper.py','campaign.json','campaign.py','chat_macros.py','install.ps1','log_discovery.py','overlay_v29.pyw','poe2.ico','source_checks.py','twitch_player_v11.pyw','ui.ps1','updater.py','README.txt','trade-extension','price-engine-pin.json',$engineArchive)
           foreach ($file in $files) { if (!(Test-Path -LiteralPath $file)) { throw "Missing payload file: $file" } }
           Compress-Archive -Path $files -DestinationPath payload.zip -Force
           $env:GOOS = 'windows'
@@ -107,7 +122,7 @@ jobs:
             YogizPoe2Overlay_Setup_IntegrationTest.exe.sha256
           retention-days: 7
       - name: Commit version and publish release
-        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        if: env.SKIP_BUILD != 'true' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
@@ -117,10 +132,13 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Git authentication failed' }
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add updater.py
+          git fetch origin main
+          if ($LASTEXITCODE -ne 0) { throw 'Cannot verify current main branch' }
+          if ((git rev-parse HEAD) -ne (git rev-parse origin/main)) { throw 'Main changed during build; refusing to publish stale source.' }
+          git add updater.py price-engine-pin.json
           git diff --cached --quiet
           if ($LASTEXITCODE -ne 0) {
-            git commit -m "chore: set Yogiz POE2 Overlay version $env:RELEASE_TAG"
+            git commit -m "chore: set Yogiz POE2 Overlay version $env:RELEASE_TAG and approved pricing pin"
             if ($LASTEXITCODE -ne 0) { throw 'Version commit failed' }
             git push origin HEAD:main
             if ($LASTEXITCODE -ne 0) { throw 'Version push failed' }
