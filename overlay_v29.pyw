@@ -467,4 +467,25 @@ app.setFont(QFont("Segoe UI",8))
 # Use the original game icon extracted by the launcher, or a user supplied ICO.
 icon_path=path.parent/'poe2.ico'
 if icon_path.exists(): app.setWindowIcon(QIcon(str(icon_path)))
-server=ThreadingHTTPServer(('127.0.0.1',0),Handler);threading.Thread(target=server.serve_forever,daemon=True).start();w=Overlay();w.show();sys.exit(app.exec())
+server=ThreadingHTTPServer(('127.0.0.1',0),Handler);threading.Thread(target=server.serve_forever,daemon=True).start();w=Overlay();w.show()
+# Restrict topmost overlay windows to the game or their own interactive dialogs.
+def sync_game_topmost():
+ if sys.platform!='win32':return
+ import ctypes
+ from ctypes import wintypes
+ u=ctypes.windll.user32
+ u.GetForegroundWindow.restype=wintypes.HWND
+ u.SetWindowPos.argtypes=[wintypes.HWND,wintypes.HWND,ctypes.c_int,ctypes.c_int,ctypes.c_int,ctypes.c_int,wintypes.UINT]
+ fg=u.GetForegroundWindow()
+ title=ctypes.create_unicode_buffer(512);u.GetWindowTextW.argtypes=[wintypes.HWND,wintypes.LPWSTR,ctypes.c_int];u.GetWindowTextW(fg,title,512)
+ pid=wintypes.DWORD();u.GetWindowThreadProcessId.argtypes=[wintypes.HWND,ctypes.POINTER(wintypes.DWORD)];u.GetWindowThreadProcessId(fg,ctypes.byref(pid))
+ import os
+ game=title.value.strip().lower()=='path of exile 2'
+ own=pid.value==os.getpid()
+ for widget in app.topLevelWidgets():
+  if not widget.isVisible():continue
+  hwnd=int(widget.winId());desired=game or own
+  if getattr(widget,'_game_topmost',None)!=desired:
+   if u.SetWindowPos(hwnd,-1 if desired else -2,0,0,0,0,0x0013):widget._game_topmost=desired
+focus_timer=QTimer(app);focus_timer.timeout.connect(sync_game_topmost);focus_timer.start(150);sync_game_topmost()
+sys.exit(app.exec())
