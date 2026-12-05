@@ -1,0 +1,46 @@
+name: Build Windows release
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v[0-9]*'
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.24'
+          cache: false
+      - name: Build installer
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $version = [regex]::Match((Get-Content updater.py -Raw), '(?m)^VERSION=(\d+)').Groups[1].Value
+          if (!$version) { throw 'Missing version' }
+          if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -ne "v$version") { throw 'Version mismatch' }
+          $files = @('campaign.json','campaign.py','chat_macros.py','install.ps1','log_discovery.py','overlay_v29.pyw','poe2.ico','source_checks.py','twitch_player_v11.pyw','ui.ps1','updater.py','README.txt')
+          Compress-Archive -Path $files -DestinationPath payload.zip -Force
+          $env:GOOS='windows'
+          $env:GOARCH='amd64'
+          $env:CGO_ENABLED='0'
+          $env:GO111MODULE='off'
+          $exe="YogizPoe2Overlay_Setup_v$version.exe"
+          go build -ldflags '-H windowsgui' -o $exe .
+          if ($LASTEXITCODE -ne 0) { throw 'Build failed' }
+          $hash=(Get-FileHash $exe -Algorithm SHA256).Hash.ToLower()
+          "$hash  $exe" | Set-Content "$exe.sha256" -Encoding ascii
+          "RELEASE_TAG=v$version" >> $env:GITHUB_ENV
+          "RELEASE_EXE=$exe" >> $env:GITHUB_ENV
+      - name: Publish release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view $env:RELEASE_TAG --repo $env:GITHUB_REPOSITORY
+          if ($LASTEXITCODE -eq 0) { throw 'Release already exists; increment VERSION before publishing' }
+          gh release create $env:RELEASE_TAG $env:RELEASE_EXE "$env:RELEASE_EXE.sha256" --target $env:GITHUB_SHA --title "Yogiz Poe2 Overlay $env:RELEASE_TAG" --generate-notes --repo $env:GITHUB_REPOSITORY
+          if ($LASTEXITCODE -ne 0) { throw 'Release publishing failed' }
