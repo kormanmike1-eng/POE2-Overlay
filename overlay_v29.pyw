@@ -87,7 +87,14 @@ class TradeWindow(QWidget):
   if u in self.searches:self.searches.remove(u);self.save()
  def open_search(self):
   import webbrowser
-  if self.choice.currentText():webbrowser.open(self.choice.currentText())
+  u=self.choice.currentText()
+  if u:
+   if self.bridge:
+    with self.bridge.lock:
+     for item in self.bridge.data.get(u,(0,[]))[1]:
+      if isinstance(item,dict) and 'id' in item:self.seen.add((u,item['id']))
+     self.bridge.data.pop(u,None);self.bridge.commands.pop(u,None)
+   self.alert.hide();webbrowser.open(u)
  def go(self,u,i):
   if self.bridge:
    with self.bridge.lock:self.bridge.commands[u]=(i,datetime.now().timestamp())
