@@ -133,21 +133,27 @@ class TradeTitleBar(QWidget):
   self.offset=None;event.accept()
 
 class PriceChecker(QWidget):
- result_ready=Signal(str)
+ result_ready=Signal(object)
  def __init__(self,owner):
   super().__init__(None,Qt.Tool|Qt.FramelessWindowHint|Qt.WindowStaysOnTopHint)
-  self.owner=owner;self.resize(520,480);self.setMinimumSize(320,250)
-  self.setStyleSheet('QLabel {color:white;} QLineEdit,QPlainTextEdit,QListWidget {background:#202020;color:white;} QPushButton {background:#333;color:white;padding:5px;}')
+  self.owner=owner;self.resize(680,620);self.setMinimumSize(420,350)
+  self.busy=False;self.generation=0;self.trade_link='';self.stats_cache=None;self.retry_at=0
+  self.setStyleSheet('QLabel,QCheckBox {color:white;} QLineEdit,QPlainTextEdit,QTreeWidget,QComboBox {background:#202020;color:white;} QHeaderView::section {background:#303030;color:white;} QPushButton {background:#333;color:white;padding:5px;}')
   l=QVBoxLayout(self);l.addWidget(TradeTitleBar(self,'Yogiz POE2 Overlay | Price Checker'))
-  self.league=QLineEdit(owner.s.get('price_league','Forbidden Rites'));l.addWidget(QLabel('League'));l.addWidget(self.league)
-  self.raw=QPlainTextEdit();self.raw.setPlaceholderText('Hover item in game and copy with Ctrl+C, then paste here.');l.addWidget(self.raw)
-  self.mods=QListWidget();l.addWidget(self.mods)
-  self.status=QLabel('Experimental: compare official asking prices manually.');self.status.setWordWrap(True);l.addWidget(self.status)
-  b=QPushButton('Read clipboard');b.clicked.connect(self.read_clipboard);l.addWidget(b)
-  self.search_button=QPushButton('Check market price');self.search_button.clicked.connect(self.search);l.addWidget(self.search_button);self.result_ready.connect(self.finish_search)
+  top=QHBoxLayout();top.addWidget(QLabel('League'));self.league=QLineEdit(owner.s.get('price_league','Forbidden Rites'));top.addWidget(self.league,1)
+  self.keybind_button=QPushButton();self.keybind_button.clicked.connect(self.configure_keybind);top.addWidget(self.keybind_button);l.addLayout(top);self.refresh_keybind()
+  self.item_label=QLabel('Hover an item and use your shortcut.');self.item_label.setWordWrap(True);l.addWidget(self.item_label)
+  self.raw=QPlainTextEdit();self.raw.setPlaceholderText('Optional: paste copied item text here.');self.raw.setMaximumHeight(85);self.raw.hide()
+  row=QHBoxLayout();b=QPushButton('Item text');b.clicked.connect(lambda:self.raw.setVisible(not self.raw.isVisible()));row.addWidget(b)
+  b=QPushButton('Read clipboard');b.clicked.connect(self.read_clipboard);row.addWidget(b)
+  self.mode=QComboBox();self.mode.addItems(['Quick Price','Selected Modifiers','Broad Search','Crafting Base']);row.addWidget(self.mode,1);l.addLayout(row);l.addWidget(self.raw)
+  self.mods=QTreeWidget();self.mods.setHeaderLabels(['Select modifier','Min','Max']);self.mods.setRootIsDecorated(False);self.mods.setMaximumHeight(180);self.mods.header().setSectionResizeMode(0,QHeaderView.Stretch);self.mods.setColumnWidth(1,65);self.mods.setColumnWidth(2,65);l.addWidget(self.mods)
+  self.status=QLabel('Prices are comparable asking prices, not confirmed sales.');self.status.setWordWrap(True);l.addWidget(self.status)
+  self.listings=QTreeWidget();self.listings.setRootIsDecorated(False);self.listings.setHeaderLabels(['Comparable item','Price','Item level']);self.listings.header().setSectionResizeMode(0,QHeaderView.Stretch);l.addWidget(self.listings,1)
+  row=QHBoxLayout();self.search_button=QPushButton('Check market price');self.search_button.clicked.connect(self.search);row.addWidget(self.search_button)
+  self.open_button=QPushButton('Open official trade');self.open_button.setEnabled(False);self.open_button.clicked.connect(self.open_trade);row.addWidget(self.open_button);l.addLayout(row)
   grip=QSizeGrip(self);l.addWidget(grip,0,Qt.AlignRight)
-  self.keybind_button=QPushButton();self.keybind_button.clicked.connect(self.configure_keybind);l.addWidget(self.keybind_button);self.refresh_keybind()
-  self.raw.textChanged.connect(self.parse);self.parse()
+  self.result_ready.connect(self.finish_search);self.raw.textChanged.connect(self.parse);self.parse()
  def refresh_keybind(self):
   s=self.owner.s
   self.keybind_button.setText('Keybind: '+s.get('price_modifier','Ctrl')+'+'+s.get('price_key','D') if s.get('price_hotkey_enabled',True) else 'Keybind: disabled')
@@ -167,68 +173,125 @@ class PriceChecker(QWidget):
     QMessageBox.warning(self,'Price Checker','Ctrl+C is reserved for copying items.');return
    self.owner.s.update(price_modifier=modifier.currentText(),price_key=key.currentText(),price_hotkey_enabled=enabled.isChecked());self.owner.save();self.refresh_keybind()
  def read_clipboard(self):
-  self.raw.setPlainText(QApplication.clipboard().text())
+  self.capture_item(QApplication.clipboard().text())
+ def capture_item(self,text):
+  self.raw.setPlainText(text);self.parse()
+  self.show();self.raise_()
+  if self.base:self.search()
  def parse(self):
-  self.mods.clear();lines=self.raw.toPlainText().splitlines();self.base='';self.name='';self.rarity=''
-  for i,line in enumerate(lines):
+  self.generation+=1;self.mods.clear();self.listings.clear();self.trade_link='';self.open_button.setEnabled(False)
+  self.base='';self.name='';self.rarity='';self.item_level=None
+  sections=re.split(r'(?m)^-{8,}\s*$',self.raw.toPlainText())
+  header=[line.strip() for line in sections[0].splitlines() if line.strip()]
+  for i,line in enumerate(header):
    if line.startswith('Rarity:'):
-    self.rarity=line.split(':',1)[1].strip();names=[]
-    for value in lines[i+1:]:
-     if value.startswith('--------'):break
-     if value.strip():names.append(value.strip())
+    self.rarity=line.split(':',1)[1].strip();names=header[i+1:]
     if names:self.base=names[-1];self.name=names[0] if self.rarity=='Unique' else ''
     break
-  for line in lines:
-   if re.search(r'\d',line) and not line.startswith(('Item Level:','Requirements:','Level:','Quality:','Sockets:','Stack Size:','Rarity:','Item Class:')):
-    item=QListWidgetItem(line);item.setFlags(item.flags()|Qt.ItemIsUserCheckable);item.setCheckState(Qt.Unchecked);self.mods.addItem(item)
-  self.status.setText(('Detected: '+self.base+' | '+self.rarity) if self.base else 'Copy a POE2 item first.')
+  for section in sections[1:]:
+   lines=[line.strip() for line in section.splitlines() if line.strip()]
+   for line in lines:
+    match=re.fullmatch(r'Item Level:\s*(\d+)',line)
+    if match:self.item_level=int(match.group(1))
+   if not lines or any(line.startswith(('Requirements:','Item Level:','Sockets:','Quality:','Stack Size:','Level:','Unidentified','Corrupted','Note:')) for line in lines):continue
+   for line in lines:
+    if ':' in line or line.startswith(('Right click','Place into','Can be','This item')):continue
+    if not re.search(r'\d',line):continue
+    numbers=re.findall(r'-?\d+(?:\.\d+)?',line)
+    value=numbers[0] if len(numbers)==1 else ''
+    item=QTreeWidgetItem([line,value,'']);item.setFlags(item.flags()|Qt.ItemIsUserCheckable|Qt.ItemIsEditable);item.setCheckState(0,Qt.Unchecked);self.mods.addTopLevelItem(item)
+  self.item_label.setText(' | '.join(filter(None,[self.name,self.base,self.rarity,'Item level '+str(self.item_level) if self.item_level else ''])) if self.base else 'Hover an item and use your shortcut.')
+  self.status.setText('Ready to compare listings.' if self.base else 'No recognized item text.')
+ def open_trade(self):
+  if self.trade_link:
+   import webbrowser
+   webbrowser.open(self.trade_link)
  def search(self):
-  if not self.base:return
-  import urllib.request,urllib.error,statistics
+  import time,urllib.request,urllib.error,statistics
   from urllib.parse import quote
+  if not self.base:return
+  if self.busy:
+   self.status.setText('Previous search still running. Click Check market price when it finishes.');return
+  if time.monotonic()<self.retry_at:
+   self.status.setText('Trade cooldown active. Retry in '+str(int(self.retry_at-time.monotonic())+1)+' seconds.');return
   league=self.league.text().strip()
-  if not league:return
+  if not league:self.status.setText('Select your league first.');return
   self.owner.s['price_league']=league;self.owner.save()
-  selected=[self.mods.item(i).text() for i in range(self.mods.count()) if self.mods.item(i).checkState()==Qt.Checked]
+  mode=self.mode.currentText();selected=[]
+  if mode=='Selected Modifiers':
+   for i in range(self.mods.topLevelItemCount()):
+    item=self.mods.topLevelItem(i)
+    if item.checkState(0)!=Qt.Checked:continue
+    try:
+     bounds={k:float(item.text(j)) for k,j in [('min',1),('max',2)] if item.text(j).strip()}
+     if 'min' in bounds and 'max' in bounds and bounds['min']>bounds['max']:raise ValueError()
+    except ValueError:self.status.setText('Invalid modifier range: '+item.text(0));return
+    selected.append((item.text(0),bounds))
+   if not selected:self.status.setText('Select at least one modifier first.');return
   query={'query':{'status':{'option':'online'},'type':self.base},'sort':{'price':'asc'}}
-  if self.name:query['query']['name']=self.name
-  self.status.setText('Searching official trade...');self.search_button.setEnabled(False)
+  if self.name and mode!='Broad Search':query['query']['name']=self.name
+  filters={}
+  if mode!='Broad Search' and self.rarity.lower() in ('normal','magic','rare','unique'):
+   filters['type_filters']={'filters':{'rarity':{'option':self.rarity.lower()}}}
+  if mode=='Crafting Base' and self.item_level:
+   filters['misc_filters']={'filters':{'ilvl':{'min':self.item_level}}}
+  if filters:query['query']['filters']=filters
+  generation=self.generation;self.busy=True;self.search_button.setEnabled(False);self.listings.clear();self.trade_link='';self.open_button.setEnabled(False)
+  self.status.setText('Searching '+league+' | '+mode+'...')
   def work():
+   result={'generation':generation,'rows':[],'link':'','cooldown':2}
    try:
     def request(url,data=None):
      req=urllib.request.Request(url,data=json.dumps(data).encode() if data is not None else None,headers={'User-Agent':'Yogiz POE2 Overlay Price Checker','Content-Type':'application/json','Accept':'application/json'})
      with urllib.request.urlopen(req,timeout=15) as response:return json.load(response)
     root='https://www.pathofexile.com/api/trade2'
     if selected:
-     stats=request(root+'/data/stats')
-     entries=[e for group in stats['result'] for e in group['entries']]
-     filters=[]
-     for line in selected:
-      normalized=re.sub(r'-?\d+(?:\.\d+)?','#',line.strip())
-      matches=[e for e in entries if e.get('text')==normalized and e.get('id','').startswith('explicit.')]
+     if self.stats_cache is None:self.stats_cache=request(root+'/data/stats')
+     entries=[e for group in self.stats_cache['result'] for e in group['entries']]
+     stat_filters=[]
+     for line,bounds in selected:
+      kind='implicit' if line.endswith(' (implicit)') else 'explicit'
+      normalized=re.sub(r'-?\d+(?:\.\d+)?','#',re.sub(r' \((implicit|explicit)\)$','',line.strip()))
+      matches=[e for e in entries if e.get('text')==normalized and e.get('id','').startswith(kind+'.')]
       if len(matches)!=1:raise ValueError('Cannot uniquely match modifier: '+line)
-      nums=re.findall(r'-?\d+(?:\.\d+)?',line)
-      if len(nums)!=1:raise ValueError('Complex modifier requires manual search: '+line)
-      filters.append({'id':matches[0]['id'],'value':{'min':float(nums[0])}})
-     query['query']['stats']=[{'type':'and','filters':filters}]
-    result=request(root+'/search/poe2/'+quote(league,safe=''),query)
-    ids=result.get('result',[])[:10]
+      stat={'id':matches[0]['id']}
+      if bounds:stat['value']=bounds
+      stat_filters.append(stat)
+     query['query']['stats']=[{'type':'and','filters':stat_filters}]
+    found=request(root+'/search/poe2/'+quote(league,safe=''),query)
+    ids=found.get('result',[])[:10]
+    if found.get('id'):result['link']='https://www.pathofexile.com/trade2/search/poe2/'+quote(league,safe='')+'/'+quote(found['id'],safe='')
     if not ids:raise ValueError('No comparable listings found.')
-    listings=request(root+'/fetch/'+','.join(ids)+'?query='+quote(result['id'])+'&realm=poe2')
+    listings=request(root+'/fetch/'+','.join(ids)+'?query='+quote(found['id'])+'&realm=poe2')
     groups={}
-    for item in listings.get('result',[]):
-     price=item.get('listing',{}).get('price') or {}
-     if isinstance(price.get('amount'),(int,float)) and price.get('currency'):groups.setdefault(price['currency'],[]).append(price['amount'])
+    for entry in listings.get('result',[]):
+     price=entry.get('listing',{}).get('price') or {};item=entry.get('item') or {};amount=price.get('amount');currency=price.get('currency')
+     if not isinstance(amount,(int,float)) or not currency or amount<=0:continue
+     groups.setdefault(currency,[]).append(amount)
+     result['rows'].append([' '.join(filter(None,[item.get('name'),item.get('typeLine')])) or 'Comparable item',f'{amount:g} {currency}',str(item.get('ilvl',''))])
     if not groups:raise ValueError('No priced listings returned.')
-    lines=['Comparable asking prices (not completed sales):']
-    for currency,values in groups.items():
-     lines.append(f'{currency}: {len(values)} listings | lowest {min(values):g} | median / suggested {statistics.median(values):g}')
-    self.result_ready.emit('\n'.join(lines))
-   except urllib.error.HTTPError as exc:self.result_ready.emit(f'Trade request failed ({exc.code}). If rate limited, wait before retrying.')
-   except Exception as exc:self.result_ready.emit(str(exc))
+    lines=[f'{mode}: {len(result["rows"])} of {found.get("total",len(ids))} matches. Asking prices, not sales.']
+    for currency,values in groups.items():lines.append(f'{currency}: low {min(values):g} | sample median {statistics.median(values):g} ({len(values)} listings)')
+    if mode=='Quick Price' and 'name' not in query['query']:lines.append('Base and rarity comparison only. Select modifiers for a closer match.')
+    result['message']='\n'.join(lines)
+   except urllib.error.HTTPError as exc:
+    result['message']=f'Official trade request failed ({exc.code}).'
+    if exc.code==429:
+     try:result['cooldown']=max(60,int(exc.headers.get('Retry-After','60')))
+     except ValueError:result['cooldown']=60
+     result['message']+=' Rate limited. Wait before retrying.'
+    elif exc.code in (401,403):result['message']+=' Access denied by official trade. Use the official site.'
+   except Exception as exc:result['message']=str(exc)
+   self.result_ready.emit(result)
   threading.Thread(target=work,daemon=True).start()
- def finish_search(self,message):
-  self.status.setText(message);self.search_button.setEnabled(True)
+ def finish_search(self,result):
+  import time
+  self.busy=False;self.search_button.setEnabled(True);self.retry_at=time.monotonic()+result['cooldown']
+  if result['generation']!=self.generation:
+   self.status.setText('Item changed. Check market price for the current item.');return
+  self.status.setText(result['message']);self.trade_link=result['link'];self.open_button.setEnabled(bool(self.trade_link))
+  for row in result['rows']:self.listings.addTopLevelItem(QTreeWidgetItem(row))
+
 
 class TradeWindow(QWidget):
  def __init__(self,parent):
@@ -448,7 +511,7 @@ class PriceHotkey(QObject):
     item=QApplication.clipboard().text()
     if 'Rarity:' in item and '--------' in item:
      if self.owner.price_checker is None:self.owner.price_checker=PriceChecker(self.owner)
-     self.owner.price_checker.raw.setPlainText(item);self.owner.price_checker.show();self.owner.price_checker.raise_()
+     self.owner.price_checker.capture_item(item)
    elif time.monotonic()>deadline:self.capture=None
    return
   mod={'Ctrl':0x11,'Alt':0x12,'Shift':0x10}.get(s.get('price_modifier','Ctrl'),0x11)
