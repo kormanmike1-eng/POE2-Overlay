@@ -174,14 +174,14 @@ class TradeWindow(QWidget):
   now=datetime.now().timestamp();view=[]
   for u in self.searches:
    stamp,items=data.get(u,(0,[]));connected=now-stamp<90 and u not in limited
-   view.append((u,connected,items[:5] if connected else []))
+   view.append((u,connected,sorted((item for item in items if isinstance(item,dict)),key=lambda item:item.get('time',0) if isinstance(item.get('time'),(int,float)) else 0,reverse=True)[:5] if connected else []))
   self.status.setText(f'{sum(v[1] for v in view)}/{len(view)} searches connected\n'+'\n'.join((self.names.get(u) or f'Search {i+1}')+(': Rate limited by trade website' if u in limited else ': Connected' if connected else ': Waiting for Chrome') for i,(u,connected,_) in enumerate(view)))
   if (view,limited)==self.last_view:return
   self.last_view=(view,limited)
   while self.rows.count():
    item=self.rows.takeAt(0)
    if item.widget():item.widget().hide();item.widget().setParent(None);item.widget().deleteLater()
-  for u,connected,items in view:
+  for u,connected,items in sorted(view,key=lambda entry:max((item.get('time',0) for item in entry[2] if isinstance(item.get('time'),(int,float))),default=0),reverse=True):
    title=QLabel(('Rate limited: ' if u in limited else 'Search ' if connected else 'Disconnected search ')+(self.names.get(u) or str(self.searches.index(u)+1)));self.rows.addWidget(title)
    for item in items:
     if not isinstance(item,dict) or not all(k in item for k in ('id','price','currency')):continue
