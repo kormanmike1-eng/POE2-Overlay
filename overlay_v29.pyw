@@ -45,7 +45,7 @@ class TradeBridge(BaseHTTPRequestHandler):
     session=self.server.sessions.get(url,0)
     if d.get('session')!=session:
      b=json.dumps({'command':None,'session':session}).encode();self.send_response(200);self.send_header('Content-Type','application/json');self.end_headers();self.wfile.write(b);return
-    self.server.diagnostics[url]=(self.server.last_contact,d.get('live') is True,d.get('limited') is True,len(d.get('items',[])))
+    self.server.diagnostics[url]=(self.server.last_contact,d.get('live') is True,d.get('limited') is True,len(d.get('items',[])),d.get('stats',{}))
     self.server.last_error=''
     if d.get('limited') is True:
      self.server.limited.add(url);self.server.data[url]=(datetime.now().timestamp(),[]);self.server.commands.pop(url,None)
@@ -125,11 +125,11 @@ class TradeWindow(QWidget):
  def show_diagnostics(self):
   if not self.bridge:message='Local bridge failed to start (port 28743).'
   else:
-   with self.bridge.lock:contact=self.bridge.last_contact;error=self.bridge.last_error;details=dict(self.bridge.diagnostics)
+   with self.bridge.lock:contact=self.bridge.last_contact;error=self.bridge.last_error;details=dict(self.bridge.diagnostics);accepted={u:len(v[1]) for u,v in self.bridge.data.items()}
    now=datetime.now().timestamp();lines=['Local bridge: running on port 28743','Last Chrome contact: '+(f'{max(0,int(now-contact))} seconds ago' if contact else 'Never'),'Last bridge error: '+(error or 'None')]
    for i,u in enumerate(self.searches):
     info=details.get(u);name=self.names.get(u) or f'Search {i+1}'
-    lines.append(name+': '+(f'{max(0,int(now-info[0]))}s ago | Live: {info[1]} | Rate limited: {info[2]} | Listings: {info[3]}' if info else 'No matching Chrome messages'))
+    lines.append(name+': '+(f'{max(0,int(now-info[0]))}s ago | Live: {info[1]} | Rate limited: {info[2]} | Sent: {info[3]} | Accepted: {accepted.get(u,0)}\n    Rows: {info[4].get('rows','?')} | Buttons: {info[4].get('buttons','?')} | Prices: {info[4].get('prices','?')}' if info else 'No matching Chrome messages'))
    message='\n'.join(lines)
   QMessageBox.information(self,'Yogiz POE2 Overlay | Trade Diagnostics',message)
  def rules(self):QMessageBox.information(self,'Yogiz POE2 Overlay | Trade Setup & Rules',TRADE_RULES)
