@@ -166,16 +166,16 @@ class BundledPriceChecker(QWidget):
   except (OSError,ValueError,KeyError,TypeError,AttributeError,StopIteration):
    normal=locked=league='Settings not readable yet'
   self.preferences.setText('Saved Price Check shortcut: '+str(normal)+'\nSaved persistent shortcut: '+str(locked)+'\nSaved trade league: '+str(league))
-  self.instructions.setText('Change shortcuts or league: Start Price Checker, return to POE2 and press '+str(overlay)+'. Click the gear icon. Choose Hotkeys to change either Price Check shortcut, or Price Check to select your league (Refresh loads available leagues). Click Save. You can also click the league name in the price results window to open its settings.')
+  self.instructions.setText('Change shortcuts or league: Click Open Price Checker Settings. You can also press '+str(overlay)+' in POE2 and click the gear icon. Choose Hotkeys to change either Price Check shortcut, or Price Check to select your league (Refresh loads available leagues). Click Save. You can also click the league name in the price results window to open its settings.')
  @property
  def executable(self):
   try:
    pin=json.loads((path.parent/'price-engine-pin.json').read_text(encoding='utf-8-sig'))
    tag,commit=pin['tag'],pin['commit']
    if not re.fullmatch(r'v[0-9]+\.[0-9]+\.[0-9]+',tag) or not re.fullmatch(r'[a-f0-9]{40}',commit):raise ValueError('Invalid pricing manifest')
-   return path.parent/('price-engine-'+tag+'-'+commit[:8]+'-y2')/'Yogiz POE2 Overlay Price Checker.exe'
+   return path.parent/('price-engine-'+tag+'-'+commit[:8]+'-y3')/'Yogiz POE2 Overlay Price Checker.exe'
   except (OSError,ValueError,KeyError,TypeError):
-   return path.parent/'price-engine-v0.16.3-y2'/'Yogiz POE2 Overlay Price Checker.exe'
+   return path.parent/'price-engine-v0.16.3-y3'/'Yogiz POE2 Overlay Price Checker.exe'
  def running(self):
   return self.process is not None and self.process.poll() is None
  def refresh_status(self):
@@ -184,12 +184,18 @@ class BundledPriceChecker(QWidget):
    import time
    ack=self.menu_request.with_suffix('.ack') if self.menu_request else None
    if ack and ack.is_file():
-    try:ack.unlink()
-    except OSError:pass
+    try:
+     result=ack.read_text(encoding='utf-8').strip()
+     ack.unlink()
+    except OSError:result='error'
     self.menu_deadline=0
+    if result=='accepted':self.hide()
+    else:
+     self.last_error='Pricing settings failed to open. Restart Price Checker and try again.'
+     self.show();self.raise_();self.activateWindow()
    elif not running or time.monotonic()>=self.menu_deadline:
     self.cancel_menu()
-    self.last_error='Could not open pricing settings. Make sure POE2 is running in windowed or borderless mode, then try again.'
+    self.last_error='Pricing settings did not respond. Stop and start Price Checker, then try again.'
     self.show();self.raise_();self.activateWindow()
   if not running and self.menu_request:
    shutil.rmtree(self.menu_request.parent,ignore_errors=True);self.menu_request=None
@@ -198,6 +204,7 @@ class BundledPriceChecker(QWidget):
   self.launch_button.setEnabled(not running and self.executable.is_file() and self.owner.feature('price'))
   self.stop_button.setEnabled(running and not self.stopping)
   if self.last_error:self.status.setText(self.last_error)
+  elif self.menu_deadline:self.status.setText('Opening Price Checker Settings...')
   elif self.stopping:self.status.setText('Stopping Price Checker...')
   elif running:self.status.setText('Price Checker running. Return to POE2 and use your saved shortcut.')
   elif not self.executable.is_file():self.status.setText('Bundled pricing files are missing. Reinstall Yogiz POE2 Overlay.')
@@ -231,8 +238,8 @@ class BundledPriceChecker(QWidget):
    self.cancel_menu()
    self.last_error=''
    self.menu_request.write_text('open',encoding='utf-8')
-   self.menu_deadline=time.monotonic()+15
-   self.hide()
+   self.menu_deadline=time.monotonic()+30
+   self.show();self.raise_()
   except OSError as exc:
    self.last_error='Could not request pricing settings: '+str(exc)
    self.show();self.raise_()
