@@ -8,7 +8,7 @@
  const id=row.getAttribute('data-id')||row.innerText.replace(/\s+/g,' ').slice(0,500);if(current.has(id))continue;current.add(id);buttons.set(id,b);
  const raw=row.querySelector('.price,.listing-price,[data-price],.price-label')?.textContent.trim()||row.innerText;
  const match=raw.match(/(?:Asking Price:\s*)?(\d+(?:\.\d+)?)\s*[×x]?\s*(Divine Orb|Exalted Orb|Chaos Orb|Mirror of Kalandra|Regal Orb|Orb of Alchemy|Orb of Annulment)/i);
- if(match){if(initialized&&!seen.has(id)){fresh.set(id,{id,price:Number(match[1]),currency:match[2],time:Date.now()});pending=true;}seen.add(id);}
+ if(match){if(initialized&&!seen.has(id)){fresh.set(id,{id,name:(row.querySelector('.item-name,.itemName,.item-name-text,.itemHeader .name,.itemHeader .typeLine,.item-header .name,.item-header .type-line')?.textContent.trim()||'Unknown item').slice(0,160),price:Number(match[1]),currency:match[2],time:Date.now()});pending=true;}seen.add(id);}
  }
  for(const id of buttons.keys())if(!current.has(id)){buttons.delete(id);fresh.delete(id);}
  if(current.size)initialized=true;
