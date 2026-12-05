@@ -16,7 +16,7 @@ try:
             user.SetWindowLongW.argtypes=[wintypes.HWND,ctypes.c_int,ctypes.c_long]
             user.SetLayeredWindowAttributes.argtypes=[wintypes.HWND,wintypes.DWORD,ctypes.c_ubyte,wintypes.DWORD]
             user.SetWindowLongW(hwnd,-20,user.GetWindowLongW(hwnd,-20)|0x80000)
-            user.SetLayeredWindowAttributes(hwnd,0,128,2)
+            user.SetLayeredWindowAttributes(hwnd,0,166,2)
         window.evaluate_js("""(()=>{const g=document.createElement('div');g.textContent='↘';Object.assign(g.style,{position:'fixed',right:'0',bottom:'0',width:'30px',height:'30px',background:'#333',color:'white',font:'24px sans-serif',textAlign:'center',cursor:'nwse-resize',zIndex:'9999',touchAction:'none'});document.body.appendChild(g);let start;g.onpointerdown=e=>{start=[e.screenX,e.screenY,window.innerWidth,window.innerHeight];g.setPointerCapture(e.pointerId)};g.onpointermove=e=>{if(start&&e.buttons)pywebview.api.resize(Math.max(320,start[2]+e.screenX-start[0]),Math.max(220,start[3]+e.screenY-start[1]))};g.onpointerup=()=>start=null;g.onpointercancel=()=>start=null;})()""")
     class ResizeAPI:
         def resize(self,w,h):window.resize(int(w),int(h))
