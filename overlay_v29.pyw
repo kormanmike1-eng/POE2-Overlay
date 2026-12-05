@@ -40,13 +40,16 @@ class TradeBridge(BaseHTTPRequestHandler):
    if not 0<n<=100000:self.send_error(400);return
    d=json.loads(self.rfile.read(n));url=trade_url(d.get('url',''))
    with self.server.lock:
-    if url not in self.server.allowed:self.send_error(403);return
+    self.server.last_contact=datetime.now().timestamp()
+    if url not in self.server.allowed:self.server.last_error='Chrome contacted bridge with an unsaved search URL';self.send_error(403);return
+    self.server.diagnostics[url]=(self.server.last_contact,d.get('live') is True,d.get('limited') is True,len(d.get('items',[])))
+    self.server.last_error=''
     if d.get('limited') is True:
      self.server.limited.add(url);self.server.data[url]=(datetime.now().timestamp(),[]);self.server.commands.pop(url,None)
     elif d.get('live') is True:
      self.server.limited.discard(url)
      self.server.data[url]=(datetime.now().timestamp(),d.get('items',[])[:100])
-    elif url not in self.server.data:self.server.data[url]=(datetime.now().timestamp(),[])
+    elif url not in self.server.data or not self.server.diagnostics.get(url,(0,False))[1]:self.server.data[url]=(datetime.now().timestamp(),[])
     command=None
     pending=self.server.commands.get(url)
     if pending:
@@ -55,7 +58,9 @@ class TradeBridge(BaseHTTPRequestHandler):
       command=pending[0];self.server.commands.pop(url,None)
    b=json.dumps({'command':command}).encode()
    self.send_response(200);self.send_header('Content-Type','application/json');self.end_headers();self.wfile.write(b)
-  except Exception:self.send_error(400)
+  except Exception:
+   with self.server.lock:self.server.last_error='Invalid bridge request or response'
+   self.send_error(400)
 class TradeResizeHandle(QLabel):
  def __init__(self,window,auto):
   super().__init__('↘');self.target=window;self.auto=auto;self.start=None;self.setFixedSize(28,28);self.setAlignment(Qt.AlignCenter);self.setStyleSheet('background:#383838;color:white;font-size:18px;');self.setCursor(Qt.SizeFDiagCursor)
@@ -93,17 +98,27 @@ class TradeWindow(QWidget):
     if u and u not in self.searches:self.searches.append(u);self.names[u]=entry.get('name','') if isinstance(entry,dict) else ''
   except Exception:pass
   try:
-   self.bridge=ThreadingHTTPServer(('127.0.0.1',28743),TradeBridge);self.bridge.lock=threading.Lock();self.bridge.allowed=set(self.searches);self.bridge.data={};self.bridge.limited=set();self.bridge.commands={};threading.Thread(target=self.bridge.serve_forever,daemon=True).start()
+   self.bridge=ThreadingHTTPServer(('127.0.0.1',28743),TradeBridge);self.bridge.lock=threading.Lock();self.bridge.allowed=set(self.searches);self.bridge.data={};self.bridge.limited=set();self.bridge.diagnostics={};self.bridge.last_contact=0;self.bridge.last_error='';self.bridge.commands={};threading.Thread(target=self.bridge.serve_forever,daemon=True).start()
   except OSError:pass
   layout=QVBoxLayout(self);layout.addWidget(TradeTitleBar(self,'Yogiz POE2 Overlay | Trade Settings'));self.name_input=QLineEdit();self.name_input.setPlaceholderText('Search name (optional)');layout.addWidget(self.name_input);line=QHBoxLayout();self.url=QLineEdit();self.url.setPlaceholderText('Paste official POE2 trade search URL');line.addWidget(self.url,1);add=QPushButton('Add');add.clicked.connect(self.add);line.addWidget(add);layout.addLayout(line)
   line=QHBoxLayout();self.choice=QComboBox();self.choice.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon);self.choice.setMinimumContentsLength(20);line.addWidget(self.choice,1)
   for label,fn in [('Open search',self.open_search),('Remove',self.remove),('Setup & Rules',self.rules)]:
    b=QPushButton(label);b.clicked.connect(fn);line.addWidget(b)
-  layout.addLayout(line);self.sound=QCheckBox('Sound alerts');layout.addWidget(self.sound);self.popup=QCheckBox('Show window on new listing');self.popup.setChecked(True);layout.addWidget(self.popup);self.setAttribute(Qt.WA_ShowWithoutActivating,True);self.status=QLabel();layout.addWidget(self.status)
+  layout.addLayout(line);self.sound=QCheckBox('Sound alerts');layout.addWidget(self.sound);self.popup=QCheckBox('Show window on new listing');self.popup.setChecked(True);layout.addWidget(self.popup);self.setAttribute(Qt.WA_ShowWithoutActivating,True);self.status=QLabel();layout.addWidget(self.status);diag_button=QPushButton('Trade Diagnostics');diag_button.clicked.connect(self.show_diagnostics);layout.addWidget(diag_button)
   self.alert=QWidget(None,Qt.Tool|Qt.WindowStaysOnTopHint|Qt.FramelessWindowHint);self.alert.setAttribute(Qt.WA_TranslucentBackground,True);self.alert.setWindowTitle('Yogiz POE2 Overlay | Trade Alerts');self.alert.setAttribute(Qt.WA_ShowWithoutActivating,True);self.alert.resize(420,340);self.alert.setMinimumSize(280,100);self.alert.setStyleSheet(self.styleSheet());alert_layout=QVBoxLayout(self.alert);alert_layout.addWidget(TradeTitleBar(self.alert,'Yogiz POE2 Overlay | Trade Alerts'))
   show_alert=QPushButton('Show trade alerts');show_alert.clicked.connect(self.alert.show);layout.addWidget(show_alert)
   scroll=QScrollArea();scroll.setWidgetResizable(True);self.results=QWidget();self.rows=QVBoxLayout(self.results);scroll.setWidget(self.results);alert_layout.addWidget(scroll,1);grip_line=QHBoxLayout();self.auto_size=QCheckBox('Auto size');self.auto_size.setChecked(True);grip_line.addWidget(self.auto_size);grip_line.addStretch();grip_line.addWidget(TradeResizeHandle(self.alert,self.auto_size));self.auto_size.toggled.connect(lambda enabled:self.fit_alert() if enabled else None);alert_layout.addLayout(grip_line)
   self.refresh_choices();self.timer=QTimer(self);self.timer.timeout.connect(self.refresh);self.timer.start(100)
+ def show_diagnostics(self):
+  if not self.bridge:message='Local bridge failed to start (port 28743).'
+  else:
+   with self.bridge.lock:contact=self.bridge.last_contact;error=self.bridge.last_error;details=dict(self.bridge.diagnostics)
+   now=datetime.now().timestamp();lines=['Local bridge: running on port 28743','Last Chrome contact: '+(f'{max(0,int(now-contact))} seconds ago' if contact else 'Never'),'Last bridge error: '+(error or 'None')]
+   for i,u in enumerate(self.searches):
+    info=details.get(u);name=self.names.get(u) or f'Search {i+1}'
+    lines.append(name+': '+(f'{max(0,int(now-info[0]))}s ago | Live: {info[1]} | Rate limited: {info[2]} | Listings: {info[3]}' if info else 'No matching Chrome messages'))
+   message='\n'.join(lines)
+  QMessageBox.information(self,'Yogiz POE2 Overlay | Trade Diagnostics',message)
  def rules(self):QMessageBox.information(self,'Yogiz POE2 Overlay | Trade Setup & Rules',TRADE_RULES)
  def refresh_choices(self):
   self.choice.clear()
