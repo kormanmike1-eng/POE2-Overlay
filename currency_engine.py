@@ -25,7 +25,7 @@ def trade(edge,capital):
     if received<=0:return 0,0
     cost=-(-received*rate.denominator//rate.numerator)
     return cost,received
-def scan(edges,capital=1,minimum=50,starts=BASE):
+def scan(edges,capital=None,minimum=50,starts=BASE):
     adj=defaultdict(list)
     for a,b in edges:adj[a].append(b)
     results=[]
@@ -34,7 +34,8 @@ def scan(edges,capital=1,minimum=50,starts=BASE):
             if item in BASE:continue
             for b in adj[item]:
                 if b not in BASE or b==a or (a,b) not in edges:continue
-                cost,qty=trade(edges[a,item],capital)
+                limit=capital if capital is not None else min(edges[a,item][1],int(Fraction(edges[item,b][1],1)/edges[a,item][0]))
+                cost,qty=trade(edges[a,item],limit)
                 used,out=trade(edges[item,b],qty)
                 if not cost or used!=qty:continue
                 reference=edges[a,b][0]*cost
