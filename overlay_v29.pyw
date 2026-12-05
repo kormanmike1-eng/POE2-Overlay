@@ -146,7 +146,26 @@ class PriceChecker(QWidget):
   b=QPushButton('Read clipboard');b.clicked.connect(self.read_clipboard);l.addWidget(b)
   self.search_button=QPushButton('Check market price');self.search_button.clicked.connect(self.search);l.addWidget(self.search_button);self.result_ready.connect(self.finish_search)
   grip=QSizeGrip(self);l.addWidget(grip,0,Qt.AlignRight)
+  self.keybind_button=QPushButton();self.keybind_button.clicked.connect(self.configure_keybind);l.addWidget(self.keybind_button);self.refresh_keybind()
   self.raw.textChanged.connect(self.parse);self.parse()
+ def refresh_keybind(self):
+  s=self.owner.s
+  self.keybind_button.setText('Keybind: '+s.get('price_modifier','Ctrl')+'+'+s.get('price_key','D') if s.get('price_hotkey_enabled',True) else 'Keybind: disabled')
+ def configure_keybind(self):
+  dlg=QDialog(self);dlg.setWindowTitle('Yogiz POE2 Overlay | Price Checker Settings')
+  layout=QFormLayout(dlg);enabled=QCheckBox('Enable shortcut');enabled.setChecked(self.owner.s.get('price_hotkey_enabled',True));layout.addRow(enabled)
+  modifier=QComboBox();modifier.addItems(['Ctrl','Alt','Shift']);modifier.setCurrentText(self.owner.s.get('price_modifier','Ctrl'));layout.addRow('Modifier',modifier)
+  key=QComboBox();key.addItems(list('ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789')+['F'+str(i) for i in range(1,13)]);key.setCurrentText(self.owner.s.get('price_key','D'));layout.addRow('Key',key)
+  reset=QPushButton('Reset to Ctrl+D')
+  def defaults():
+   enabled.setChecked(True);modifier.setCurrentText('Ctrl');key.setCurrentText('D')
+  reset.clicked.connect(defaults);layout.addRow(reset)
+  layout.addRow(QLabel('Hover an item in POE2, press and release the shortcut.'))
+  buttons=QDialogButtonBox(QDialogButtonBox.Save|QDialogButtonBox.Cancel);buttons.accepted.connect(dlg.accept);buttons.rejected.connect(dlg.reject);layout.addRow(buttons)
+  if dlg.exec():
+   if modifier.currentText()=='Ctrl' and key.currentText()=='C':
+    QMessageBox.warning(self,'Price Checker','Ctrl+C is reserved for copying items.');return
+   self.owner.s.update(price_modifier=modifier.currentText(),price_key=key.currentText(),price_hotkey_enabled=enabled.isChecked());self.owner.save();self.refresh_keybind()
  def read_clipboard(self):
   self.raw.setPlainText(QApplication.clipboard().text())
  def parse(self):
@@ -160,7 +179,7 @@ class PriceChecker(QWidget):
     if names:self.base=names[-1];self.name=names[0] if self.rarity=='Unique' else ''
     break
   for line in lines:
-   if re.search(r'\\d',line) and not line.startswith(('Item Level:','Requirements:','Level:','Quality:','Sockets:','Stack Size:','Rarity:','Item Class:')):
+   if re.search(r'\d',line) and not line.startswith(('Item Level:','Requirements:','Level:','Quality:','Sockets:','Stack Size:','Rarity:','Item Class:')):
     item=QListWidgetItem(line);item.setFlags(item.flags()|Qt.ItemIsUserCheckable);item.setCheckState(Qt.Unchecked);self.mods.addItem(item)
   self.status.setText(('Detected: '+self.base+' | '+self.rarity) if self.base else 'Copy a POE2 item first.')
  def search(self):
@@ -185,10 +204,10 @@ class PriceChecker(QWidget):
      entries=[e for group in stats['result'] for e in group['entries']]
      filters=[]
      for line in selected:
-      normalized=re.sub(r'[-+]?\\d+(?:\\.\\d+)?','#',line.strip())
+      normalized=re.sub(r'-?\d+(?:\.\d+)?','#',line.strip())
       matches=[e for e in entries if e.get('text')==normalized and e.get('id','').startswith('explicit.')]
       if len(matches)!=1:raise ValueError('Cannot uniquely match modifier: '+line)
-      nums=re.findall(r'[-+]?\\d+(?:\\.\\d+)?',line)
+      nums=re.findall(r'-?\d+(?:\.\d+)?',line)
       if len(nums)!=1:raise ValueError('Complex modifier requires manual search: '+line)
       filters.append({'id':matches[0]['id'],'value':{'min':float(nums[0])}})
      query['query']['stats']=[{'type':'and','filters':filters}]
@@ -204,7 +223,7 @@ class PriceChecker(QWidget):
     lines=['Comparable asking prices (not completed sales):']
     for currency,values in groups.items():
      lines.append(f'{currency}: {len(values)} listings | lowest {min(values):g} | median / suggested {statistics.median(values):g}')
-    self.result_ready.emit('\\n'.join(lines))
+    self.result_ready.emit('\n'.join(lines))
    except urllib.error.HTTPError as exc:self.result_ready.emit(f'Trade request failed ({exc.code}). If rate limited, wait before retrying.')
    except Exception as exc:self.result_ready.emit(str(exc))
   threading.Thread(target=work,daemon=True).start()
@@ -404,6 +423,48 @@ class MapTimer(QWidget):
   self.average.setText('Average (last '+str(len(self.history))+'): '+fmt(avg)+' | Maps/h: '+(f'{3600/avg:.1f}' if avg else '0'))
   self.recent.setText('\n'.join(f"{x['name']}  {fmt(x['seconds'])}  {x['status']}" for x in reversed(self.history)) or 'No finished maps yet')
 
+
+class PriceHotkey(QObject):
+ def __init__(self,owner):
+  super().__init__(owner);self.owner=owner;self.pressed=False;self.pending=None;self.capture=None
+  self.timer=QTimer(self);self.timer.timeout.connect(self.poll);self.timer.start(40)
+ def poll(self):
+  if sys.platform!='win32':return
+  import ctypes,time
+  from ctypes import wintypes
+  u=ctypes.windll.user32
+  u.GetForegroundWindow.restype=wintypes.HWND
+  u.GetWindowTextW.argtypes=[wintypes.HWND,wintypes.LPWSTR,ctypes.c_int]
+  u.GetClipboardSequenceNumber.restype=wintypes.DWORD
+  fg=u.GetForegroundWindow();title=ctypes.create_unicode_buffer(512);u.GetWindowTextW(fg,title,512)
+  s=self.owner.s
+  if not self.owner.feature('price') or not s.get('price_hotkey_enabled',True) or title.value.strip().lower()!='path of exile 2':
+   self.pressed=False;self.pending=None;self.capture=None;return
+  def down(v):return bool(u.GetAsyncKeyState(v)&0x8000)
+  if self.capture:
+   previous,deadline=self.capture
+   if u.GetClipboardSequenceNumber()!=previous:
+    self.capture=None
+    item=QApplication.clipboard().text()
+    if 'Rarity:' in item and '--------' in item:
+     if self.owner.price_checker is None:self.owner.price_checker=PriceChecker(self.owner)
+     self.owner.price_checker.raw.setPlainText(item);self.owner.price_checker.show();self.owner.price_checker.raise_()
+   elif time.monotonic()>deadline:self.capture=None
+   return
+  mod={'Ctrl':0x11,'Alt':0x12,'Shift':0x10}.get(s.get('price_modifier','Ctrl'),0x11)
+  key=s.get('price_key','D')
+  vk=0x70+int(key[1:])-1 if re.fullmatch(r'F(?:[1-9]|1[0-2])',key) else ord(key) if re.fullmatch(r'[A-Z0-9]',key) else ord('D')
+  active=down(mod) and down(vk) and not any(down(v) for v in (0x10,0x11,0x12) if v!=mod)
+  if active and not self.pressed:self.pending=(fg,time.monotonic()+3,vk)
+  self.pressed=active
+  if self.pending:
+   window,deadline,trigger=self.pending
+   if fg!=window or time.monotonic()>deadline:self.pending=None
+   elif not any(down(v) for v in (0x10,0x11,0x12,trigger)):
+    self.pending=None
+    self.capture=(u.GetClipboardSequenceNumber(),time.monotonic()+1.5)
+    # One standard item-copy action per explicitly pressed shortcut.
+    u.keybd_event(0x11,0,0,0);u.keybd_event(0x43,0,0,0);u.keybd_event(0x43,0,2,0);u.keybd_event(0x11,0,2,0)
 
 class Overlay(QWidget):
  def __init__(self):
@@ -610,7 +671,7 @@ app.setFont(QFont("Segoe UI",8))
 # Use the original game icon extracted by the launcher, or a user supplied ICO.
 icon_path=path.parent/'poe2.ico'
 if icon_path.exists(): app.setWindowIcon(QIcon(str(icon_path)))
-server=ThreadingHTTPServer(('127.0.0.1',0),Handler);threading.Thread(target=server.serve_forever,daemon=True).start();w=Overlay();w.show()
+server=ThreadingHTTPServer(('127.0.0.1',0),Handler);threading.Thread(target=server.serve_forever,daemon=True).start();w=Overlay();w.show();price_hotkey=PriceHotkey(w)
 # Restrict topmost overlay windows to the game or their own interactive dialogs.
 def sync_game_topmost():
  if sys.platform!='win32':return
