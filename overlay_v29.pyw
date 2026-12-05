@@ -141,15 +141,15 @@ class ExiledExchangeComponent(QWidget):
  SIZE=107580546
  def __init__(self,owner):
   super().__init__(None,Qt.Tool|Qt.FramelessWindowHint|Qt.WindowStaysOnTopHint)
-  self.owner=owner;self.busy=False;self.resize(490,310)
+  self.owner=owner;self.busy=False;self.resize(490,350)
   self.setStyleSheet('QLabel {color:white;} QPushButton {background:#333;color:white;padding:7px;}')
   layout=QVBoxLayout(self);layout.addWidget(TradeTitleBar(self,'Yogiz POE2 Overlay | Exiled Exchange 2'))
   info=QLabel('Use the original Exiled Exchange 2 price checker, including its item parser, filters and trade interface. It runs in its own overlay window.');info.setWordWrap(True);layout.addWidget(info)
   self.status=QLabel();self.status.setWordWrap(True);layout.addWidget(self.status)
   self.launch_button=QPushButton('Download and launch official Exiled Exchange 2 (108 MB)');self.launch_button.clicked.connect(self.launch);layout.addWidget(self.launch_button)
   b=QPushButton('Official source and releases');b.clicked.connect(self.open_source);layout.addWidget(b)
-  b=QPushButton('Use built-in Price Checker instead');b.clicked.connect(self.use_builtin);layout.addWidget(b)
-  note=QLabel('Ctrl+D is the upstream default. Configure shortcuts in Exiled Exchange 2 itself. Review its F5/F9 chat shortcuts for conflicts. Close other copies before launching. Upstream: Kvan7 / Awakened PoE Trade contributors, MIT license.');note.setWordWrap(True);layout.addWidget(note)
+  auto=QCheckBox('Start Exiled Exchange 2 with Yogiz POE2 Overlay');auto.setChecked(owner.s.get('exiled_autostart',False));auto.setStyleSheet('color:white;');auto.toggled.connect(self.set_autostart);layout.addWidget(auto)
+  note=QLabel('Ctrl+D is the upstream default. Configure shortcuts in Exiled Exchange 2 itself. Review its F5/F9 chat shortcuts for conflicts. To disable or exit the separate upstream app, use its tray icon. Upstream: Kvan7 / Awakened PoE Trade contributors, MIT license.');note.setWordWrap(True);layout.addWidget(note)
   self.completed.connect(self.finished);self.refresh_status()
  @property
  def executable(self):
@@ -199,180 +199,15 @@ class ExiledExchangeComponent(QWidget):
   threading.Thread(target=work,daemon=True).start()
  def finished(self,result):
   self.busy=False;self.launch_button.setEnabled(True);self.refresh_status()
-  if not result['ok']:self.status.setText(result['error']);return
+  if not result['ok']:self.status.setText(result['error']);self.show();return
   if not self.owner.feature('price'):self.status.setText('Price Checker is disabled. Enable it before launching.');return
   try:
    subprocess.Popen([str(self.executable)],cwd=str(self.executable.parent))
-  except OSError as exc:self.status.setText('Launch failed: '+str(exc));return
+  except OSError as exc:self.status.setText('Launch failed: '+str(exc));self.show();return
   self.owner.s['price_engine']='exiled';self.owner.save()
-  if self.owner.price_checker:self.owner.price_checker.hide()
-  self.status.setText('Launch requested. Wait for the Exiled Exchange 2 startup banner, then hover an item and press Ctrl+D. Built-in shortcut is disabled to avoid conflicts.')
- def use_builtin(self):
-  if self.busy:self.status.setText('Wait for the download to finish.');return
-  QMessageBox.information(self,'Yogiz POE2 Overlay','Close Exiled Exchange 2 from its system tray before using the built-in shortcut.')
-  self.owner.s['price_engine']='builtin';self.owner.save();self.hide();self.owner.toggle_price_checker()
-
-
-class PriceChecker(QWidget):
- result_ready=Signal(object)
- def __init__(self,owner):
-  super().__init__(None,Qt.Tool|Qt.FramelessWindowHint|Qt.WindowStaysOnTopHint)
-  self.owner=owner;self.resize(680,620);self.setMinimumSize(420,350)
-  self.busy=False;self.generation=0;self.trade_link='';self.stats_cache=None;self.retry_at=0
-  self.setStyleSheet('QLabel,QCheckBox {color:white;} QLineEdit,QPlainTextEdit,QTreeWidget,QComboBox {background:#202020;color:white;} QHeaderView::section {background:#303030;color:white;} QPushButton {background:#333;color:white;padding:5px;}')
-  l=QVBoxLayout(self);l.addWidget(TradeTitleBar(self,'Yogiz POE2 Overlay | Price Checker'))
-  top=QHBoxLayout();top.addWidget(QLabel('League'));self.league=QLineEdit(owner.s.get('price_league','Forbidden Rites'));top.addWidget(self.league,1)
-  self.keybind_button=QPushButton();self.keybind_button.clicked.connect(self.configure_keybind);top.addWidget(self.keybind_button);l.addLayout(top);self.refresh_keybind()
-  upstream=QPushButton('Use Exiled Exchange 2');upstream.clicked.connect(owner.open_exiled_exchange);l.addWidget(upstream)
-  self.item_label=QLabel('Hover an item and use your shortcut.');self.item_label.setWordWrap(True);l.addWidget(self.item_label)
-  self.raw=QPlainTextEdit();self.raw.setPlaceholderText('Optional: paste copied item text here.');self.raw.setMaximumHeight(85);self.raw.hide()
-  row=QHBoxLayout();b=QPushButton('Item text');b.clicked.connect(lambda:self.raw.setVisible(not self.raw.isVisible()));row.addWidget(b)
-  b=QPushButton('Read clipboard');b.clicked.connect(self.read_clipboard);row.addWidget(b)
-  self.mode=QComboBox();self.mode.addItems(['Quick Price','Selected Modifiers','Broad Search','Crafting Base']);row.addWidget(self.mode,1);l.addLayout(row);l.addWidget(self.raw)
-  self.mods=QTreeWidget();self.mods.setHeaderLabels(['Select modifier','Min','Max']);self.mods.setRootIsDecorated(False);self.mods.setMaximumHeight(180);self.mods.header().setSectionResizeMode(0,QHeaderView.Stretch);self.mods.setColumnWidth(1,65);self.mods.setColumnWidth(2,65);l.addWidget(self.mods)
-  self.status=QLabel('Prices are comparable asking prices, not confirmed sales.');self.status.setWordWrap(True);l.addWidget(self.status)
-  self.listings=QTreeWidget();self.listings.setRootIsDecorated(False);self.listings.setHeaderLabels(['Comparable item','Price','Item level']);self.listings.header().setSectionResizeMode(0,QHeaderView.Stretch);l.addWidget(self.listings,1)
-  row=QHBoxLayout();self.search_button=QPushButton('Check market price');self.search_button.clicked.connect(self.search);row.addWidget(self.search_button)
-  self.open_button=QPushButton('Open official trade');self.open_button.setEnabled(False);self.open_button.clicked.connect(self.open_trade);row.addWidget(self.open_button);l.addLayout(row)
-  grip=QSizeGrip(self);l.addWidget(grip,0,Qt.AlignRight)
-  self.result_ready.connect(self.finish_search);self.raw.textChanged.connect(self.parse);self.parse()
- def refresh_keybind(self):
-  s=self.owner.s
-  self.keybind_button.setText('Keybind: '+s.get('price_modifier','Ctrl')+'+'+s.get('price_key','D') if s.get('price_hotkey_enabled',True) else 'Keybind: disabled')
- def configure_keybind(self):
-  dlg=QDialog(self);dlg.setWindowTitle('Yogiz POE2 Overlay | Price Checker Settings')
-  layout=QFormLayout(dlg);enabled=QCheckBox('Enable shortcut');enabled.setChecked(self.owner.s.get('price_hotkey_enabled',True));layout.addRow(enabled)
-  modifier=QComboBox();modifier.addItems(['Ctrl','Alt','Shift']);modifier.setCurrentText(self.owner.s.get('price_modifier','Ctrl'));layout.addRow('Modifier',modifier)
-  key=QComboBox();key.addItems(list('ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789')+['F'+str(i) for i in range(1,13)]);key.setCurrentText(self.owner.s.get('price_key','D'));layout.addRow('Key',key)
-  reset=QPushButton('Reset to Ctrl+D')
-  def defaults():
-   enabled.setChecked(True);modifier.setCurrentText('Ctrl');key.setCurrentText('D')
-  reset.clicked.connect(defaults);layout.addRow(reset)
-  layout.addRow(QLabel('Hover an item in POE2, press and release the shortcut.'))
-  buttons=QDialogButtonBox(QDialogButtonBox.Save|QDialogButtonBox.Cancel);buttons.accepted.connect(dlg.accept);buttons.rejected.connect(dlg.reject);layout.addRow(buttons)
-  if dlg.exec():
-   if modifier.currentText()=='Ctrl' and key.currentText()=='C':
-    QMessageBox.warning(self,'Price Checker','Ctrl+C is reserved for copying items.');return
-   self.owner.s.update(price_modifier=modifier.currentText(),price_key=key.currentText(),price_hotkey_enabled=enabled.isChecked());self.owner.save();self.refresh_keybind()
- def read_clipboard(self):
-  self.capture_item(QApplication.clipboard().text())
- def capture_item(self,text):
-  self.raw.setPlainText(text);self.parse()
-  self.show();self.raise_()
-  if self.base:self.search()
- def parse(self):
-  self.generation+=1;self.mods.clear();self.listings.clear();self.trade_link='';self.open_button.setEnabled(False)
-  self.base='';self.name='';self.rarity='';self.item_level=None
-  sections=re.split(r'(?m)^-{8,}\s*$',self.raw.toPlainText())
-  header=[line.strip() for line in sections[0].splitlines() if line.strip()]
-  for i,line in enumerate(header):
-   if line.startswith('Rarity:'):
-    self.rarity=line.split(':',1)[1].strip();names=header[i+1:]
-    if names:self.base=names[-1];self.name=names[0] if self.rarity=='Unique' else ''
-    break
-  for section in sections[1:]:
-   lines=[line.strip() for line in section.splitlines() if line.strip()]
-   for line in lines:
-    match=re.fullmatch(r'Item Level:\s*(\d+)',line)
-    if match:self.item_level=int(match.group(1))
-   if not lines or any(line.startswith(('Requirements:','Item Level:','Sockets:','Quality:','Stack Size:','Level:','Unidentified','Corrupted','Note:')) for line in lines):continue
-   for line in lines:
-    if ':' in line or line.startswith(('Right click','Place into','Can be','This item')):continue
-    if not re.search(r'\d',line):continue
-    numbers=re.findall(r'-?\d+(?:\.\d+)?',line)
-    value=numbers[0] if len(numbers)==1 else ''
-    item=QTreeWidgetItem([line,value,'']);item.setFlags(item.flags()|Qt.ItemIsUserCheckable|Qt.ItemIsEditable);item.setCheckState(0,Qt.Unchecked);self.mods.addTopLevelItem(item)
-  self.item_label.setText(' | '.join(filter(None,[self.name,self.base,self.rarity,'Item level '+str(self.item_level) if self.item_level else ''])) if self.base else 'Hover an item and use your shortcut.')
-  self.status.setText('Ready to compare listings.' if self.base else 'No recognized item text.')
- def open_trade(self):
-  if self.trade_link:
-   import webbrowser
-   webbrowser.open(self.trade_link)
- def search(self):
-  import time,urllib.request,urllib.error,statistics
-  from urllib.parse import quote
-  if not self.base:return
-  if self.busy:
-   self.status.setText('Previous search still running. Click Check market price when it finishes.');return
-  if time.monotonic()<self.retry_at:
-   self.status.setText('Trade cooldown active. Retry in '+str(int(self.retry_at-time.monotonic())+1)+' seconds.');return
-  league=self.league.text().strip()
-  if not league:self.status.setText('Select your league first.');return
-  self.owner.s['price_league']=league;self.owner.save()
-  mode=self.mode.currentText();selected=[]
-  if mode=='Selected Modifiers':
-   for i in range(self.mods.topLevelItemCount()):
-    item=self.mods.topLevelItem(i)
-    if item.checkState(0)!=Qt.Checked:continue
-    try:
-     bounds={k:float(item.text(j)) for k,j in [('min',1),('max',2)] if item.text(j).strip()}
-     if 'min' in bounds and 'max' in bounds and bounds['min']>bounds['max']:raise ValueError()
-    except ValueError:self.status.setText('Invalid modifier range: '+item.text(0));return
-    selected.append((item.text(0),bounds))
-   if not selected:self.status.setText('Select at least one modifier first.');return
-  query={'query':{'status':{'option':'online'},'type':self.base},'sort':{'price':'asc'}}
-  if self.name and mode!='Broad Search':query['query']['name']=self.name
-  filters={}
-  if mode!='Broad Search' and self.rarity.lower() in ('normal','magic','rare','unique'):
-   filters['type_filters']={'filters':{'rarity':{'option':self.rarity.lower()}}}
-  if mode=='Crafting Base' and self.item_level:
-   filters['misc_filters']={'filters':{'ilvl':{'min':self.item_level}}}
-  if filters:query['query']['filters']=filters
-  generation=self.generation;self.busy=True;self.search_button.setEnabled(False);self.listings.clear();self.trade_link='';self.open_button.setEnabled(False)
-  self.status.setText('Searching '+league+' | '+mode+'...')
-  def work():
-   result={'generation':generation,'rows':[],'link':'','cooldown':2}
-   try:
-    def request(url,data=None):
-     req=urllib.request.Request(url,data=json.dumps(data).encode() if data is not None else None,headers={'User-Agent':'Yogiz POE2 Overlay Price Checker','Content-Type':'application/json','Accept':'application/json'})
-     with urllib.request.urlopen(req,timeout=15) as response:return json.load(response)
-    root='https://www.pathofexile.com/api/trade2'
-    if selected:
-     if self.stats_cache is None:self.stats_cache=request(root+'/data/stats')
-     entries=[e for group in self.stats_cache['result'] for e in group['entries']]
-     stat_filters=[]
-     for line,bounds in selected:
-      kind='implicit' if line.endswith(' (implicit)') else 'explicit'
-      normalized=re.sub(r'-?\d+(?:\.\d+)?','#',re.sub(r' \((implicit|explicit)\)$','',line.strip()))
-      matches=[e for e in entries if e.get('text')==normalized and e.get('id','').startswith(kind+'.')]
-      if len(matches)!=1:raise ValueError('Cannot uniquely match modifier: '+line)
-      stat={'id':matches[0]['id']}
-      if bounds:stat['value']=bounds
-      stat_filters.append(stat)
-     query['query']['stats']=[{'type':'and','filters':stat_filters}]
-    found=request(root+'/search/poe2/'+quote(league,safe=''),query)
-    ids=found.get('result',[])[:10]
-    if found.get('id'):result['link']='https://www.pathofexile.com/trade2/search/poe2/'+quote(league,safe='')+'/'+quote(found['id'],safe='')
-    if not ids:raise ValueError('No comparable listings found.')
-    listings=request(root+'/fetch/'+','.join(ids)+'?query='+quote(found['id'])+'&realm=poe2')
-    groups={}
-    for entry in listings.get('result',[]):
-     price=entry.get('listing',{}).get('price') or {};item=entry.get('item') or {};amount=price.get('amount');currency=price.get('currency')
-     if not isinstance(amount,(int,float)) or not currency or amount<=0:continue
-     groups.setdefault(currency,[]).append(amount)
-     result['rows'].append([' '.join(filter(None,[item.get('name'),item.get('typeLine')])) or 'Comparable item',f'{amount:g} {currency}',str(item.get('ilvl',''))])
-    if not groups:raise ValueError('No priced listings returned.')
-    lines=[f'{mode}: {len(result["rows"])} of {found.get("total",len(ids))} matches. Asking prices, not sales.']
-    for currency,values in groups.items():lines.append(f'{currency}: low {min(values):g} | sample median {statistics.median(values):g} ({len(values)} listings)')
-    if mode=='Quick Price' and 'name' not in query['query']:lines.append('Base and rarity comparison only. Select modifiers for a closer match.')
-    result['message']='\n'.join(lines)
-   except urllib.error.HTTPError as exc:
-    result['message']=f'Official trade request failed ({exc.code}).'
-    if exc.code==429:
-     try:result['cooldown']=max(60,int(exc.headers.get('Retry-After','60')))
-     except ValueError:result['cooldown']=60
-     result['message']+=' Rate limited. Wait before retrying.'
-    elif exc.code in (401,403):result['message']+=' Access denied by official trade. Use the official site.'
-   except Exception as exc:result['message']=str(exc)
-   self.result_ready.emit(result)
-  threading.Thread(target=work,daemon=True).start()
- def finish_search(self,result):
-  import time
-  self.busy=False;self.search_button.setEnabled(True);self.retry_at=time.monotonic()+result['cooldown']
-  if result['generation']!=self.generation:
-   self.status.setText('Item changed. Check market price for the current item.');return
-  self.status.setText(result['message']);self.trade_link=result['link'];self.open_button.setEnabled(bool(self.trade_link))
-  for row in result['rows']:self.listings.addTopLevelItem(QTreeWidgetItem(row))
+  self.status.setText('Launch requested. Wait for the Exiled Exchange 2 startup banner, then hover an item and press Ctrl+D. To exit, use its system tray icon.')
+ def set_autostart(self,enabled):
+  self.owner.s['exiled_autostart']=enabled;self.owner.save()
 
 
 class TradeWindow(QWidget):
@@ -569,48 +404,6 @@ class MapTimer(QWidget):
   self.recent.setText('\n'.join(f"{x['name']}  {fmt(x['seconds'])}  {x['status']}" for x in reversed(self.history)) or 'No finished maps yet')
 
 
-class PriceHotkey(QObject):
- def __init__(self,owner):
-  super().__init__(owner);self.owner=owner;self.pressed=False;self.pending=None;self.capture=None
-  self.timer=QTimer(self);self.timer.timeout.connect(self.poll);self.timer.start(40)
- def poll(self):
-  if sys.platform!='win32':return
-  import ctypes,time
-  from ctypes import wintypes
-  u=ctypes.windll.user32
-  u.GetForegroundWindow.restype=wintypes.HWND
-  u.GetWindowTextW.argtypes=[wintypes.HWND,wintypes.LPWSTR,ctypes.c_int]
-  u.GetClipboardSequenceNumber.restype=wintypes.DWORD
-  fg=u.GetForegroundWindow();title=ctypes.create_unicode_buffer(512);u.GetWindowTextW(fg,title,512)
-  s=self.owner.s
-  if not self.owner.feature('price') or s.get('price_engine')=='exiled' or not s.get('price_hotkey_enabled',True) or title.value.strip().lower()!='path of exile 2':
-   self.pressed=False;self.pending=None;self.capture=None;return
-  def down(v):return bool(u.GetAsyncKeyState(v)&0x8000)
-  if self.capture:
-   previous,deadline=self.capture
-   if u.GetClipboardSequenceNumber()!=previous:
-    self.capture=None
-    item=QApplication.clipboard().text()
-    if 'Rarity:' in item and '--------' in item:
-     if self.owner.price_checker is None:self.owner.price_checker=PriceChecker(self.owner)
-     self.owner.price_checker.capture_item(item)
-   elif time.monotonic()>deadline:self.capture=None
-   return
-  mod={'Ctrl':0x11,'Alt':0x12,'Shift':0x10}.get(s.get('price_modifier','Ctrl'),0x11)
-  key=s.get('price_key','D')
-  vk=0x70+int(key[1:])-1 if re.fullmatch(r'F(?:[1-9]|1[0-2])',key) else ord(key) if re.fullmatch(r'[A-Z0-9]',key) else ord('D')
-  active=down(mod) and down(vk) and not any(down(v) for v in (0x10,0x11,0x12) if v!=mod)
-  if active and not self.pressed:self.pending=(fg,time.monotonic()+3,vk)
-  self.pressed=active
-  if self.pending:
-   window,deadline,trigger=self.pending
-   if fg!=window or time.monotonic()>deadline:self.pending=None
-   elif not any(down(v) for v in (0x10,0x11,0x12,trigger)):
-    self.pending=None
-    self.capture=(u.GetClipboardSequenceNumber(),time.monotonic()+1.5)
-    # One standard item-copy action per explicitly pressed shortcut.
-    u.keybd_event(0x11,0,0,0);u.keybd_event(0x43,0,0,0);u.keybd_event(0x43,0,2,0);u.keybd_event(0x11,0,2,0)
-
 class Overlay(QWidget):
  def __init__(self):
   super().__init__();self.setWindowFlags(Qt.FramelessWindowHint|Qt.WindowStaysOnTopHint|Qt.Window|Qt.WindowSystemMenuHint|Qt.WindowMinimizeButtonHint);self.setAttribute(Qt.WA_TranslucentBackground);self.setWindowTitle('Yogiz POE2 Overlay')
@@ -621,7 +414,7 @@ class Overlay(QWidget):
   except Exception as e: QMessageBox.warning(self,'Notes could not load',str(e));raise
   self.setStyleSheet('QToolButton,QPushButton {background:#252525;color:white;border:0;padding:5px;} QToolButton:hover,QPushButton:hover {background:#555;} QLabel {color:white;} QPlainTextEdit {background:transparent;color:white;border:0;} QMessageBox {background:#202020;color:white;}')
   layout=QHBoxLayout(self);layout.setContentsMargins(2,2,2,2);layout.setSpacing(4);tools=QVBoxLayout();tools.setSpacing(1);layout.addLayout(tools)
-  self.trade=TradeWindow(self);self.guide=Guide();self.map_timer=None;self.flipper=None;self.price_checker=None;self.exiled_exchange=None;self.macros=Bar(self);self.buttons=[];self.updater=Updater(self);QTimer.singleShot(1800,self.updater.check)
+  self.trade=TradeWindow(self);self.guide=Guide();self.map_timer=None;self.flipper=None;self.exiled_exchange=None;self.macros=Bar(self);self.buttons=[];self.updater=Updater(self);QTimer.singleShot(1800,self.updater.check)
   for symbol,tip,fn in [('↑','Previous note',lambda:self.move_note(-1)),('↓','Next note',lambda:self.move_note(1)),('+','New note',lambda:self.edit(True)),('−','Delete note',self.delete),('✎','Edit note',lambda:self.edit(False)),('▣','Switch Notes / Twitch',self.toggle),('▤','Show / hide campaign (auto updates every 6h)',self.toggle_guide),('C','Chat macros: clickable icons and keybinds',self.macros.toggle_bar),('↗','Live Trade',self.trade.show),('◷','Map Timer (show / hide)',self.toggle_map_timer),('¤','Currency Flipper',self.toggle_flipper),('$','Price Checker',self.toggle_price_checker),('⚙','Settings',self.settings),('—','Minimize',self.showMinimized),('×','Close',self.close)]:
    b=QToolButton();b.setText(symbol);b.setToolTip(tip);b.setFixedSize(26,26);b.setFont(QFont('Segoe UI Symbol',11));b.clicked.connect(fn);tools.addWidget(b);
    if tip=='Switch Notes / Twitch':
@@ -638,9 +431,7 @@ class Overlay(QWidget):
   notes,twitch=self.feature('notes'),self.feature('twitch')
   for i,key in enumerate(('notes','notes','notes','notes','notes','switch','campaign','macros','trade','map','flipper','price')):
    self.buttons[i].setHidden(not (notes and twitch if key=='switch' else self.feature(key)))
-  if not self.feature('price'):
-   if self.price_checker:self.price_checker.hide()
-   if self.exiled_exchange:self.exiled_exchange.hide()
+  if not self.feature('price') and self.exiled_exchange:self.exiled_exchange.hide()
   if not twitch:self.stop_player()
   if not notes and twitch:self.stack.setCurrentIndex(1)
   elif not twitch:self.stack.setCurrentIndex(0)
@@ -678,15 +469,16 @@ class Overlay(QWidget):
  def resize_end(self,e):
   if hasattr(self,'resize_origin'):del self.resize_origin;self.save()
   e.accept()
+ def start_exiled_exchange(self):
+  if not self.feature('price') or not self.s.get('exiled_autostart',False):return
+  if self.exiled_exchange is None:self.exiled_exchange=ExiledExchangeComponent(self)
+  if self.exiled_exchange.executable.is_file():self.exiled_exchange.launch()
  def open_exiled_exchange(self):
   if not self.feature('price'):return
   if self.exiled_exchange is None:self.exiled_exchange=ExiledExchangeComponent(self)
   self.exiled_exchange.show();self.exiled_exchange.raise_()
  def toggle_price_checker(self):
-  if not self.feature('price'):return
-  if self.s.get('price_engine')=='exiled':self.open_exiled_exchange();return
-  if self.price_checker is None:self.price_checker=PriceChecker(self)
-  self.price_checker.show();self.price_checker.read_clipboard()
+  self.open_exiled_exchange()
  def toggle_flipper(self):
   try:
    if self.flipper is None:
@@ -823,7 +615,7 @@ app.setFont(QFont("Segoe UI",8))
 # Use the original game icon extracted by the launcher, or a user supplied ICO.
 icon_path=path.parent/'poe2.ico'
 if icon_path.exists(): app.setWindowIcon(QIcon(str(icon_path)))
-server=ThreadingHTTPServer(('127.0.0.1',0),Handler);threading.Thread(target=server.serve_forever,daemon=True).start();w=Overlay();w.show();price_hotkey=PriceHotkey(w)
+server=ThreadingHTTPServer(('127.0.0.1',0),Handler);threading.Thread(target=server.serve_forever,daemon=True).start();w=Overlay();w.show();QTimer.singleShot(2200,w.start_exiled_exchange)
 # Restrict topmost overlay windows to the game or their own interactive dialogs.
 def sync_game_topmost():
  if sys.platform!='win32':return
