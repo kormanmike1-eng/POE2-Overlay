@@ -5,7 +5,7 @@ $manifest = Get-Content -LiteralPath (Join-Path $repo 'price-engine-pin.json') -
 $tag = [string]$manifest.tag
 $pin = [string]$manifest.commit
 if ($tag -cnotmatch '^v[0-9]+\.[0-9]+\.[0-9]+$' -or $pin -cnotmatch '^[a-f0-9]{40}$') { throw 'Invalid price engine pin.' }
-$engineName = "price-engine-$tag-$($pin.Substring(0,8))-y2"
+$engineName = "price-engine-$tag-$($pin.Substring(0,8))-y3"
 function Check-Native($name) { if ($LASTEXITCODE -ne 0) { throw "$name failed ($LASTEXITCODE)" } }
 git clone --depth 1 --branch $tag https://github.com/Kvan7/Exiled-Exchange-2.git $source
 Check-Native 'Upstream checkout'

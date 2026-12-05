@@ -122,7 +122,7 @@ try {
   $pinPath=Join-Path $Payload 'price-engine-pin.json'
   $pin=Get-Content -LiteralPath $pinPath -Raw | ConvertFrom-Json
   if ([string]$pin.tag -cnotmatch '^v[0-9]+\.[0-9]+\.[0-9]+$' -or [string]$pin.commit -cnotmatch '^[a-f0-9]{40}$') {throw 'Invalid bundled pricing manifest.'}
-  $engineName="price-engine-$($pin.tag)-$($pin.commit.Substring(0,8))-y2"
+  $engineName="price-engine-$($pin.tag)-$($pin.commit.Substring(0,8))-y3"
   $engineDir=Join-Path $Root $engineName
   $engineExe=Join-Path $engineDir 'Yogiz POE2 Overlay Price Checker.exe'
   if (!(Test-Path -LiteralPath $engineExe -PathType Leaf)) {
