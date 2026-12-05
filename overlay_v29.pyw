@@ -93,12 +93,26 @@ class Overlay(QWidget):
    if path.exists():shutil.copy2(path,path.with_name('notes-backup-'+datetime.now().strftime('%Y%m%d-%H%M%S-%f')+'.json'))
    self.notes=notes;self.i=idx;self.stack.setCurrentIndex(0);self.refresh();self.save()
   except Exception as e:QMessageBox.warning(self,'Import failed',str(e))
+ def install_trade_extension(self):
+  import os
+  folder=Path(__file__).resolve().parent/'trade-extension'
+  if not (folder/'manifest.json').is_file():
+   QMessageBox.warning(self,'Chrome extension','Extension files are missing. Please update Yogiz.');return
+  candidates=[Path(os.environ.get(k,''))/'Google'/'Chrome'/'Application'/'chrome.exe' for k in ('PROGRAMFILES','PROGRAMFILES(X86)','LOCALAPPDATA') if os.environ.get(k)]
+  chrome=next((str(p) for p in candidates if p.is_file()),shutil.which('chrome.exe'))
+  if not chrome:
+   QMessageBox.warning(self,'Chrome extension','Chrome was not found. Open chrome://extensions manually.');return
+  QApplication.clipboard().setText(str(folder))
+  subprocess.Popen([chrome,'chrome://extensions/'])
+  os.startfile(str(folder))
+  QMessageBox.information(self,'Install Chrome Trade Extension','Enable Developer mode in Chrome, click Load unpacked, then select the extension folder. Its path has been copied to your clipboard. Open your POE2 trade search and enable Live Search.')
  def settings(self):
   dlg=QDialog(self);dlg.setStyleSheet('QDialog,QMessageBox,QInputDialog {background:#202020;color:#ffffff;} QLabel {color:#ffffff;background:transparent;} QSpinBox,QLineEdit,QPlainTextEdit,QTextEdit {background:#303030;color:#ffffff;border:1px solid #666;border-radius:3px;padding:4px;selection-background-color:#506b91;selection-color:white;} QPushButton {background:#383838;color:white;border:1px solid #555;padding:6px;} QPushButton:hover {background:#505050;}');dlg.setWindowTitle('Settings');l=QFormLayout(dlg);fields={}
   for k,label,lo,hi,val in [('font','Font size',8,72,self.s['font']),('width','Width',320,7680,self.width()),('height','Height',300,4320,self.height())]:
    spin=QSpinBox();spin.setRange(lo,hi);spin.setValue(int(val));l.addRow(label,spin);fields[k]=spin
-  upd=QPushButton("Check for Updates (v16)");upd.clicked.connect(lambda:self.updater.check(True));l.addRow(upd)
+  upd=QPushButton("Check for Updates");upd.clicked.connect(lambda:self.updater.check(True));l.addRow(upd)
   imp=QPushButton("Import Notes");imp.clicked.connect(self.import_notes);l.addRow(imp)
+  trade_button=QPushButton("Install Chrome Trade Extension");trade_button.clicked.connect(self.install_trade_extension);l.addRow(trade_button)
   macros_button=QPushButton("Chat Macros: icons and keybinds");macros_button.clicked.connect(self.macros.configure);l.addRow(macros_button)
   b=QDialogButtonBox(QDialogButtonBox.Ok|QDialogButtonBox.Cancel);b.accepted.connect(dlg.accept);b.rejected.connect(dlg.reject);l.addRow(b)
   if dlg.exec():self.s['font']=fields['font'].value();self.note.setFont(QFont('Segoe UI',self.s['font']));self.resize(fields['width'].value(),fields['height'].value());self.save()
