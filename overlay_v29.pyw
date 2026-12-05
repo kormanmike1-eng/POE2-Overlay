@@ -348,7 +348,7 @@ class Overlay(QWidget):
  def apply_features(self):
   notes,twitch=self.feature('notes'),self.feature('twitch')
   for i,key in enumerate(('notes','notes','notes','notes','notes','switch','campaign','macros','trade','map','flipper')):
-   self.buttons[i].setVisible(notes and twitch if key=='switch' else self.feature(key))
+   self.buttons[i].setHidden(not (notes and twitch if key=='switch' else self.feature(key)))
   if not twitch:self.stop_player()
   if not notes and twitch:self.stack.setCurrentIndex(1)
   elif not twitch:self.stack.setCurrentIndex(0)
@@ -466,6 +466,10 @@ class Overlay(QWidget):
   subprocess.Popen([chrome,'chrome://extensions/'])
   os.startfile(str(folder))
   QMessageBox.information(self,'Install Chrome Trade Extension','One-time Chrome setup:\n\n1. Open chrome://extensions (opened for you).\n2. Enable Developer mode at the top right.\n3. Click Load unpacked.\n4. Paste the copied folder path and select the folder.\n5. Open your POE2 trade search and enable Live Search.\n\nAlready installed? Click Reload on the extension after an update, then refresh the trade page.\n\nChrome requires your approval; Yogiz POE2 Overlay cannot silently install the extension.')
+ def preview_feature(self,key,checked,button):
+  button.setText('Enabled' if checked else 'Disabled')
+  self.s.setdefault('features',{})[key]=checked
+  self.apply_features();self.save()
  def settings(self):
   dlg=QDialog(self);dlg.setStyleSheet('QDialog,QMessageBox,QInputDialog {background:#202020;color:#ffffff;} QLabel {color:#ffffff;background:transparent;} QSpinBox,QLineEdit,QPlainTextEdit,QTextEdit {background:#303030;color:#ffffff;border:1px solid #666;border-radius:3px;padding:4px;selection-background-color:#506b91;selection-color:white;} QPushButton {background:#383838;color:white;border:1px solid #555;padding:6px;} QPushButton:hover {background:#505050;}');dlg.setWindowTitle('Settings');l=QFormLayout(dlg);fields={}
   for k,label,lo,hi,val in [('font','Font size',8,72,self.s['font']),('width','Width',320,7680,self.width()),('height','Height',300,4320,self.height())]:
@@ -474,9 +478,9 @@ class Overlay(QWidget):
   imp=QPushButton("Import Notes");imp.clicked.connect(self.import_notes);l.addRow(imp)
   trade_button=QPushButton("Install / Setup Chrome Trade Extension");trade_button.clicked.connect(self.install_trade_extension);l.addRow(trade_button)
   macros_button=QPushButton("Chat Macros: icons and keybinds");macros_button.clicked.connect(self.macros.configure);l.addRow(macros_button)
-  l.addRow(QLabel('Enable / Disable Features'));feature_boxes={}
+  l.addRow(QLabel('Enable / Disable Features (applies immediately)'));feature_boxes={}
   for key,label in [('notes','Notes'),('twitch','Twitch player'),('campaign','Campaign Guide'),('macros','Chat Macros'),('trade','Live Trade'),('map','Map Timer'),('flipper','Currency Flipper')]:
-   box=QPushButton();box.setCheckable(True);box.setChecked(self.feature(key));box.setText('Enabled' if box.isChecked() else 'Disabled');box.toggled.connect(lambda checked,b=box:b.setText('Enabled' if checked else 'Disabled'));l.addRow(label,box);feature_boxes[key]=box
+   box=QPushButton();box.setCheckable(True);box.setChecked(self.feature(key));box.setText('Enabled' if box.isChecked() else 'Disabled');box.setAutoDefault(False);box.setDefault(False);box.toggled.connect(lambda checked,b=box,k=key:self.preview_feature(k,checked,b));l.addRow(label,box);feature_boxes[key]=box
   imp.setEnabled(self.feature('notes'));trade_button.setEnabled(self.feature('trade'));macros_button.setEnabled(self.feature('macros'))
   b=QDialogButtonBox(QDialogButtonBox.Ok|QDialogButtonBox.Cancel);b.accepted.connect(dlg.accept);b.rejected.connect(dlg.reject);l.addRow(b)
   if dlg.exec():self.s['features']={k:b.isChecked() for k,b in feature_boxes.items()};self.apply_features();self.s['font']=fields['font'].value();self.note.setFont(QFont('Segoe UI',self.s['font']));self.resize(fields['width'].value(),fields['height'].value());self.save()
