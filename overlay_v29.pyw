@@ -282,7 +282,7 @@ class MapTimer(QWidget):
   m=re.match(r'(\d{4}/\d{2}/\d{2} \d{2}:\d{2}:\d{2})',line)
   try:stamp=datetime.strptime(m.group(1),'%Y/%m/%d %H:%M:%S').timestamp() if m else datetime.now().timestamp()
   except ValueError:stamp=datetime.now().timestamp()
-  gen=re.search(r'Generating level (\d+) area ["\']([^"\']+)["\'] with seed (\d+)',line,re.I)
+  gen=re.search(r'''Generating level (\d+) area ["']([^"']+)["'] with seed (\d+)''',line,re.I)
   if gen:
    self.pause(stamp);self.pending_area=(int(gen.group(1)),gen.group(2),gen.group(3));return
   if re.search(r'\b(?:map (?:is )?complete(?:d)?|map completion achieved)\b',line,re.I) and '[INFO Client' in line and ' : ' not in line:
