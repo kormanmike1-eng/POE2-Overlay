@@ -56,6 +56,16 @@ class TradeBridge(BaseHTTPRequestHandler):
    b=json.dumps({'command':command}).encode()
    self.send_response(200);self.send_header('Content-Type','application/json');self.end_headers();self.wfile.write(b)
   except Exception:self.send_error(400)
+class TradeResizeHandle(QLabel):
+ def __init__(self,window,auto):
+  super().__init__('↘');self.target=window;self.auto=auto;self.start=None;self.setFixedSize(28,28);self.setAlignment(Qt.AlignCenter);self.setStyleSheet('background:#383838;color:white;font-size:18px;');self.setCursor(Qt.SizeFDiagCursor)
+ def mousePressEvent(self,event):
+  if event.button()==Qt.LeftButton:self.auto.setChecked(False);self.start=(event.globalPosition().toPoint(),self.target.size());event.accept()
+ def mouseMoveEvent(self,event):
+  if self.start and event.buttons() & Qt.LeftButton:
+   delta=event.globalPosition().toPoint()-self.start[0];self.target.resize(max(280,self.start[1].width()+delta.x()),max(130,self.start[1].height()+delta.y()));event.accept()
+ def mouseReleaseEvent(self,event):self.start=None;event.accept()
+
 class TradeTitleBar(QWidget):
  def __init__(self,window,title):
   super().__init__(window);self.target=window;self.offset=None
@@ -90,9 +100,9 @@ class TradeWindow(QWidget):
   for label,fn in [('Open search',self.open_search),('Remove',self.remove),('Setup & Rules',self.rules)]:
    b=QPushButton(label);b.clicked.connect(fn);line.addWidget(b)
   layout.addLayout(line);self.sound=QCheckBox('Sound alerts');layout.addWidget(self.sound);self.popup=QCheckBox('Show window on new listing');self.popup.setChecked(True);layout.addWidget(self.popup);self.setAttribute(Qt.WA_ShowWithoutActivating,True);self.status=QLabel();layout.addWidget(self.status)
-  self.alert=QWidget(None,Qt.Tool|Qt.WindowStaysOnTopHint|Qt.FramelessWindowHint);self.alert.setAttribute(Qt.WA_TranslucentBackground,True);self.alert.setWindowTitle('Yogiz POE2 Overlay | Trade Alerts');self.alert.setAttribute(Qt.WA_ShowWithoutActivating,True);self.alert.resize(380,260);self.alert.setMinimumSize(280,100);self.alert.setStyleSheet(self.styleSheet());alert_layout=QVBoxLayout(self.alert);alert_layout.addWidget(TradeTitleBar(self.alert,'Yogiz POE2 Overlay | Trade Alerts'))
+  self.alert=QWidget(None,Qt.Tool|Qt.WindowStaysOnTopHint|Qt.FramelessWindowHint);self.alert.setAttribute(Qt.WA_TranslucentBackground,True);self.alert.setWindowTitle('Yogiz POE2 Overlay | Trade Alerts');self.alert.setAttribute(Qt.WA_ShowWithoutActivating,True);self.alert.resize(420,340);self.alert.setMinimumSize(280,100);self.alert.setStyleSheet(self.styleSheet());alert_layout=QVBoxLayout(self.alert);alert_layout.addWidget(TradeTitleBar(self.alert,'Yogiz POE2 Overlay | Trade Alerts'))
   show_alert=QPushButton('Show trade alerts');show_alert.clicked.connect(self.alert.show);layout.addWidget(show_alert)
-  scroll=QScrollArea();scroll.setWidgetResizable(True);self.results=QWidget();self.rows=QVBoxLayout(self.results);scroll.setWidget(self.results);alert_layout.addWidget(scroll,1);grip_line=QHBoxLayout();self.auto_size=QCheckBox('Auto size');self.auto_size.setChecked(True);grip_line.addWidget(self.auto_size);grip_line.addStretch();grip_line.addWidget(QSizeGrip(self.alert));alert_layout.addLayout(grip_line)
+  scroll=QScrollArea();scroll.setWidgetResizable(True);self.results=QWidget();self.rows=QVBoxLayout(self.results);scroll.setWidget(self.results);alert_layout.addWidget(scroll,1);grip_line=QHBoxLayout();self.auto_size=QCheckBox('Auto size');self.auto_size.setChecked(True);grip_line.addWidget(self.auto_size);grip_line.addStretch();grip_line.addWidget(TradeResizeHandle(self.alert,self.auto_size));self.auto_size.toggled.connect(lambda enabled:self.fit_alert() if enabled else None);alert_layout.addLayout(grip_line)
   self.refresh_choices();self.timer=QTimer(self);self.timer.timeout.connect(self.refresh);self.timer.start(100)
  def rules(self):QMessageBox.information(self,'Yogiz POE2 Overlay | Trade Setup & Rules',TRADE_RULES)
  def refresh_choices(self):
@@ -152,7 +162,13 @@ class TradeWindow(QWidget):
     b=QPushButton(str(item['price'])+' '+str(item['currency'])+' | Go to Hideout');b.clicked.connect(lambda checked=False,u=u,i=item['id']:self.go(u,i));self.rows.addWidget(b)
   if not any(items for _,_,items in view):self.rows.addWidget(QLabel('Waiting for new available listings…'))
   self.rows.addStretch()
-  if self.auto_size.isChecked():self.alert.resize(self.alert.width(),min(650,max(130,self.rows.sizeHint().height()+85)))
+  QTimer.singleShot(0,self.fit_alert)
+ def fit_alert(self):
+  if not self.auto_size.isChecked():return
+  self.rows.invalidate();self.rows.activate()
+  height=sum(self.rows.itemAt(i).widget().sizeHint().height() for i in range(self.rows.count()) if self.rows.itemAt(i).widget())+max(0,self.rows.count()-1)*max(6,self.rows.spacing())+110
+  screen=self.alert.screen();limit=int(screen.availableGeometry().height()*0.85) if screen else 750
+  self.alert.resize(self.alert.width(),min(limit,max(200,height)))
 
 class Overlay(QWidget):
  def __init__(self):
