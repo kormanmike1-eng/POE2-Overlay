@@ -121,6 +121,25 @@ try {
   if ($Mode -eq 'setup' -or !(Test-Path (Join-Path $Root 'overlay_v29.pyw'))) {
   Status 'Copying overlay files...'; foreach ($f in @('currency_engine.py','currency_flipper.py','overlay_v29.pyw','campaign.py','campaign.json','source_checks.py','log_discovery.py','twitch_player_v11.pyw','chat_macros.py','updater.py','poe2.ico')) {Copy-Item (Join-Path $Payload $f) $Root -Force}
   }
+  # Install the versioned, bundled pricing runtime only when absent.
+  $engineName='price-engine-v0.16.3-y1'
+  $engineDir=Join-Path $Root $engineName
+  $engineExe=Join-Path $engineDir 'Yogiz POE2 Overlay Price Checker.exe'
+  if (!(Test-Path -LiteralPath $engineExe -PathType Leaf)) {
+   Status 'Installing bundled Price Checker...'
+   $archive=Join-Path $Payload ($engineName+'.zip')
+   if (!(Test-Path -LiteralPath $archive -PathType Leaf)) {throw 'Bundled pricing archive missing.'}
+   $stagedEngine=Join-Path $Root ($engineName+'-'+[Guid]::NewGuid().ToString()+'.tmp')
+   try {
+    Expand-Archive -LiteralPath $archive -DestinationPath $stagedEngine -Force
+    if (!(Test-Path -LiteralPath (Join-Path $stagedEngine 'Yogiz POE2 Overlay Price Checker.exe') -PathType Leaf)) {throw 'Bundled pricing executable missing.'}
+    if (!(Test-Path -LiteralPath (Join-Path $stagedEngine 'UPSTREAM-MIT-LICENSE.txt') -PathType Leaf)) {throw 'Bundled pricing license missing.'}
+    if (Test-Path -LiteralPath $engineDir) {throw 'Incomplete pricing runtime directory exists. Remove it and run setup again.'}
+    Move-Item -LiteralPath $stagedEngine -Destination $engineDir
+   } finally {
+    if (Test-Path -LiteralPath $stagedEngine) {Remove-Item -LiteralPath $stagedEngine -Recurse -Force -ErrorAction SilentlyContinue}
+   }
+  }
   if (!(Test-Path (Join-Path $Payload 'trade-extension\manifest.json'))) {throw 'Chrome extension missing from installer payload.'}
   if (Test-Path (Join-Path $Payload 'trade-extension\manifest.json')) {
    $extension=Join-Path $Root 'trade-extension'

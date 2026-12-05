@@ -1,6 +1,8 @@
 name: Build Windows release
 on:
   workflow_dispatch:
+  pull_request:
+    branches: [main]
   push:
     branches:
       - main
@@ -14,10 +16,11 @@ on:
       - '*.ico'
       - '*.syso'
       - 'trade-extension/**'
+      - 'price-engine/**'
 permissions:
   contents: write
 concurrency:
-  group: yogiz-windows-release
+  group: yogiz-windows-${{ github.ref }}
   cancel-in-progress: false
 jobs:
   build:
@@ -25,12 +28,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          persist-credentials: true
+          persist-credentials: false
       - uses: actions/setup-go@v5
         with:
           go-version: '1.24'
           cache: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
       - name: Select next release version
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
@@ -55,6 +62,11 @@ jobs:
           "RELEASE_TAG=v$next" >> $env:GITHUB_ENV
           "RELEASE_EXE=YogizPoe2Overlay_Setup_v$next.exe" >> $env:GITHUB_ENV
           Write-Host "Preparing release v$next (latest release v$latest)"
+      - name: Select validation artifact name
+        if: github.ref != 'refs/heads/main' || github.event_name == 'pull_request'
+        shell: pwsh
+        run: |
+          'RELEASE_EXE=YogizPoe2Overlay_Setup_IntegrationTest.exe' >> $env:GITHUB_ENV
       - name: Validate Python syntax
         shell: pwsh
         run: |
@@ -62,11 +74,19 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Currency engine tests failed' }
           python -m py_compile currency_engine.py currency_flipper.py overlay_v29.pyw campaign.py chat_macros.py log_discovery.py source_checks.py twitch_player_v11.pyw updater.py
           if ($LASTEXITCODE -ne 0) { throw 'Python syntax validation failed' }
+          python -m py_compile price-engine/patch_upstream.py
+          if ($LASTEXITCODE -ne 0) { throw 'Price engine patch syntax failed' }
+          $tokens=$null; $errors=$null
+          [void][System.Management.Automation.Language.Parser]::ParseFile((Join-Path $PWD 'install.ps1'),[ref]$tokens,[ref]$errors)
+          if ($errors.Count) { throw ($errors | Out-String) }
+      - name: Build pinned upstream price engine
+        shell: pwsh
+        run: ./price-engine/build.ps1
       - name: Build installer
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          $files = @('currency_engine.py','currency_flipper.py','campaign.json','campaign.py','chat_macros.py','install.ps1','log_discovery.py','overlay_v29.pyw','poe2.ico','source_checks.py','twitch_player_v11.pyw','ui.ps1','updater.py','README.txt','trade-extension')
+          $files = @('currency_engine.py','currency_flipper.py','campaign.json','campaign.py','chat_macros.py','install.ps1','log_discovery.py','overlay_v29.pyw','poe2.ico','source_checks.py','twitch_player_v11.pyw','ui.ps1','updater.py','README.txt','trade-extension','price-engine-v0.16.3-y1.zip')
           foreach ($file in $files) { if (!(Test-Path -LiteralPath $file)) { throw "Missing payload file: $file" } }
           Compress-Archive -Path $files -DestinationPath payload.zip -Force
           $env:GOOS = 'windows'
@@ -77,12 +97,24 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Build failed' }
           $hash = (Get-FileHash $env:RELEASE_EXE -Algorithm SHA256).Hash.ToLower()
           "$hash  $env:RELEASE_EXE" | Set-Content "$env:RELEASE_EXE.sha256" -Encoding ascii
+      - name: Upload integration validation installer
+        if: github.ref != 'refs/heads/main' || github.event_name == 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: integration-validation-installer
+          path: |
+            YogizPoe2Overlay_Setup_IntegrationTest.exe
+            YogizPoe2Overlay_Setup_IntegrationTest.exe.sha256
+          retention-days: 7
       - name: Commit version and publish release
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           $ErrorActionPreference = 'Stop'
+          gh auth setup-git
+          if ($LASTEXITCODE -ne 0) { throw 'Git authentication failed' }
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add updater.py
