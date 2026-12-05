@@ -24,6 +24,7 @@ ICONS = [('🏠', 'House'), ('💬', 'Chat'), ('👥', 'Party'), ('✉', 'Whispe
          ('⚔', 'Swords'), ('⭐', 'Star'), ('🔎', 'Search'), ('🎮', 'Game'),
          ('🔔', 'Bell'), ('🛡', 'Shield'), ('📍', 'Pin'), ('🚪', 'Exit'),
          ('⚡', 'Lightning'), ('✦', 'Spark'), ('☑', 'Check'), ('🔧', 'Tools')]
+ICONS += [('💰', 'Currency'), ('💎', 'Gem'), ('🗺', 'Map'), ('🔥', 'Fire'), ('❄', 'Ice'), ('🎯', 'Target'), ('🏆', 'Trophy'), ('🧪', 'Flask'), ('📦', 'Stash'), ('🤝', 'Trade')]
 ICON_SET = {a for a, _ in ICONS}
 DEFAULTS = [
     {'name': 'Hideout', 'command': '/hideout', 'icon': '🏠', 'hotkey': ''},
