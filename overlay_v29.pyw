@@ -17,6 +17,95 @@ class Handler(BaseHTTPRequestHandler):
   page=f'''<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"><style>html,body,iframe{{margin:0;width:100%;height:100%;border:0;background:#111}}</style></head><body><iframe src="https://player.twitch.tv/?channel={html.escape(channel)}&amp;parent=localhost&amp;autoplay=false" allow="autoplay; fullscreen" allowfullscreen></iframe></body></html>'''.encode()
   self.send_response(200);self.send_header('Content-Type','text/html; charset=utf-8');self.end_headers();self.wfile.write(page)
  def log_message(self,*args): pass
+
+TRADE_RULES="""1. Install the Chrome extension from Settings. Enable Developer mode, Load unpacked, select the supplied folder. After updates reload the extension and refresh trade tabs.
+2. Paste an official POE2 trade search URL, add it, then click Open search. Sign in to Chrome and enable official Live Search. Keep each search tab open.
+3. Set the maximum price and currency in the official trade search filters before enabling Live Search. The desktop shows up to five newly observed listings, not the initial results.
+4. Optional sound alerts announce new listings. Click Go to Hideout yourself; no automatic buying or teleporting.
+5. Respect GGG trade limits and terms. No direct trade API polling; the local bridge checks Chrome every 500 ms. Do not bypass rate limits. Official live search availability and timing may vary.
+6. Searches stay on this PC. No credentials are requested. Chrome communicates with the desktop over localhost only.
+7. If disconnected, check Chrome, extension reload, search URL and Live Search. If a listing disappears, reopen the official search. Hideout actions may require Chrome or game focus."""
+def trade_url(value):
+ p=urlparse(value.strip())
+ if p.scheme!='https' or p.netloc!='www.pathofexile.com' or not p.path.startswith('/trade2/search/poe2/'):return ''
+ return p.scheme+'://'+p.netloc+p.path.rstrip('/')
+class TradeBridge(BaseHTTPRequestHandler):
+ def log_message(self,*args):pass
+ def do_POST(self):
+  if self.path!='/sync' or not self.headers.get('Origin','').startswith('chrome-extension://'):self.send_error(403);return
+  try:
+   n=int(self.headers.get('Content-Length','0'))
+   if not 0<n<=100000:self.send_error(400);return
+   d=json.loads(self.rfile.read(n));url=trade_url(d.get('url',''))
+   with self.server.lock:
+    if url not in self.server.allowed:self.send_error(403);return
+    self.server.data[url]=(datetime.now().timestamp(),d.get('items',[])[:100])
+    command=self.server.commands.pop(url,None)
+   b=json.dumps({'command':command}).encode()
+   self.send_response(200);self.send_header('Content-Type','application/json');self.end_headers();self.wfile.write(b)
+  except Exception:self.send_error(400)
+class TradeWindow(QWidget):
+ def __init__(self,parent):
+  super().__init__(None,Qt.Window|Qt.WindowStaysOnTopHint);self.parent_overlay=parent;self.setWindowTitle('Yogiz POE2 Overlay | Live Trade');self.resize(540,400)
+  self.setStyleSheet('QWidget{background:#202020;color:white} QPushButton,QLineEdit,QComboBox{background:#383838;color:white;padding:5px} QComboBox QAbstractItemView{background:#303030;color:white}')
+  self.file=path.parent/'trade_searches.json';self.searches=[];self.seen=set();self.last_view=None;self.bridge=None
+  try:self.searches=[u for u in json.loads(self.file.read_text()) if isinstance(u,str) and trade_url(u)==u]
+  except Exception:pass
+  try:
+   self.bridge=ThreadingHTTPServer(('127.0.0.1',28743),TradeBridge);self.bridge.lock=threading.Lock();self.bridge.allowed=set(self.searches);self.bridge.data={};self.bridge.commands={};threading.Thread(target=self.bridge.serve_forever,daemon=True).start()
+  except OSError:pass
+  layout=QVBoxLayout(self);line=QHBoxLayout();self.url=QLineEdit();self.url.setPlaceholderText('Paste official POE2 trade search URL');line.addWidget(self.url,1);add=QPushButton('Add');add.clicked.connect(self.add);line.addWidget(add);layout.addLayout(line)
+  line=QHBoxLayout();self.choice=QComboBox();line.addWidget(self.choice,1)
+  for label,fn in [('Open search',self.open_search),('Remove',self.remove),('Setup & Rules',self.rules)]:
+   b=QPushButton(label);b.clicked.connect(fn);line.addWidget(b)
+  layout.addLayout(line);self.sound=QCheckBox('Sound alerts');layout.addWidget(self.sound);self.status=QLabel();layout.addWidget(self.status)
+  scroll=QScrollArea();scroll.setWidgetResizable(True);self.results=QWidget();self.rows=QVBoxLayout(self.results);scroll.setWidget(self.results);layout.addWidget(scroll,1)
+  self.refresh_choices();self.timer=QTimer(self);self.timer.timeout.connect(self.refresh);self.timer.start(500)
+ def rules(self):QMessageBox.information(self,'Yogiz POE2 Overlay | Trade Setup & Rules',TRADE_RULES)
+ def refresh_choices(self):
+  self.choice.clear();self.choice.addItems(self.searches)
+  if self.bridge:
+   with self.bridge.lock:self.bridge.allowed=set(self.searches)
+ def save(self):
+  self.file.write_text(json.dumps(self.searches),encoding='utf-8');self.refresh_choices()
+ def add(self):
+  u=trade_url(self.url.text())
+  if not u:QMessageBox.warning(self,'Yogiz POE2 Overlay','Paste an official POE2 trade search URL.');return
+  if u not in self.searches:self.searches.append(u);self.save()
+  self.choice.setCurrentText(u);self.url.clear()
+ def remove(self):
+  u=self.choice.currentText()
+  if u in self.searches:self.searches.remove(u);self.save()
+ def open_search(self):
+  import webbrowser
+  if self.choice.currentText():webbrowser.open(self.choice.currentText())
+ def go(self,u,i):
+  if self.bridge:
+   with self.bridge.lock:self.bridge.commands[u]=i
+ def refresh(self):
+  if not self.bridge:self.status.setText('Local trade bridge unavailable: port 28743 is busy.');return
+  with self.bridge.lock:data=dict(self.bridge.data)
+  now=datetime.now().timestamp();view=[]
+  for u in self.searches:
+   stamp,items=data.get(u,(0,[]));connected=now-stamp<5
+   view.append((u,connected,items[:5] if connected else []))
+  self.status.setText(f'{sum(v[1] for v in view)}/{len(view)} searches connected | Enable official Live Search')
+  if view==self.last_view:return
+  self.last_view=view
+  while self.rows.count():
+   item=self.rows.takeAt(0)
+   if item.widget():item.widget().deleteLater()
+  for u,connected,items in view:
+   title=QLabel(('Live connection: ' if connected else 'Disconnected: ')+u.split('/')[-1][:24]);self.rows.addWidget(title)
+   for item in items:
+    if not isinstance(item,dict) or not all(k in item for k in ('id','price','currency')):continue
+    key=(u,item['id'])
+    if key not in self.seen:
+     self.seen.add(key)
+     if self.sound.isChecked():QApplication.beep()
+    b=QPushButton(str(item['price'])+' '+str(item['currency'])+' | Go to Hideout');b.clicked.connect(lambda checked=False,u=u,i=item['id']:self.go(u,i));self.rows.addWidget(b)
+  self.rows.addStretch()
+
 class Overlay(QWidget):
  def __init__(self):
   super().__init__();self.setWindowFlags(Qt.FramelessWindowHint|Qt.WindowStaysOnTopHint|Qt.Window|Qt.WindowSystemMenuHint|Qt.WindowMinimizeButtonHint);self.setAttribute(Qt.WA_TranslucentBackground);self.setWindowTitle('Yogiz POE2 Overlay')
@@ -27,8 +116,8 @@ class Overlay(QWidget):
   except Exception as e: QMessageBox.warning(self,'Notes could not load',str(e));raise
   self.setStyleSheet('QToolButton,QPushButton {background:#252525;color:white;border:0;padding:5px;} QToolButton:hover,QPushButton:hover {background:#555;} QLabel {color:white;} QPlainTextEdit {background:transparent;color:white;border:0;} QMessageBox {background:#202020;color:white;}')
   layout=QHBoxLayout(self);layout.setContentsMargins(2,2,2,2);layout.setSpacing(4);tools=QVBoxLayout();tools.setSpacing(1);layout.addLayout(tools)
-  self.guide=Guide();self.macros=Bar(self);self.buttons=[];self.updater=Updater(self);QTimer.singleShot(1800,self.updater.check)
-  for symbol,tip,fn in [('↑','Previous note',lambda:self.move_note(-1)),('↓','Next note',lambda:self.move_note(1)),('+','New note',lambda:self.edit(True)),('−','Delete note',self.delete),('✎','Edit note',lambda:self.edit(False)),('▣','Switch Notes / Twitch',self.toggle),('▤','Show / hide campaign (auto updates every 6h)',self.toggle_guide),('💬','Chat macros: clickable icons and keybinds',self.macros.toggle_bar),('⚙','Settings',self.settings),('—','Minimize',self.showMinimized),('×','Close',self.close)]:
+  self.trade=TradeWindow(self);self.guide=Guide();self.macros=Bar(self);self.buttons=[];self.updater=Updater(self);QTimer.singleShot(1800,self.updater.check)
+  for symbol,tip,fn in [('↑','Previous note',lambda:self.move_note(-1)),('↓','Next note',lambda:self.move_note(1)),('+','New note',lambda:self.edit(True)),('−','Delete note',self.delete),('✎','Edit note',lambda:self.edit(False)),('▣','Switch Notes / Twitch',self.toggle),('▤','Show / hide campaign (auto updates every 6h)',self.toggle_guide),('💬','Chat macros: clickable icons and keybinds',self.macros.toggle_bar),('↗','Live Trade',self.trade.show),('⚙','Settings',self.settings),('—','Minimize',self.showMinimized),('×','Close',self.close)]:
    b=QToolButton();b.setText(symbol);b.setToolTip(tip);b.setFixedSize(26,26);b.setFont(QFont('Segoe UI Symbol',11));b.clicked.connect(fn);tools.addWidget(b);self.buttons.append(b)
   tools.addStretch();right=QVBoxLayout();layout.addLayout(right,1);self.header=QLabel();self.header.setCursor(Qt.SizeAllCursor);self.header.mousePressEvent=self.drag_start;self.header.mouseMoveEvent=self.drag_move;self.header.mouseReleaseEvent=lambda e:self.save();right.addWidget(self.header)
   self.stack=QStackedWidget();right.addWidget(self.stack,1);self.note=QPlainTextEdit();self.note.setReadOnly(True);self.note.setFont(QFont('Segoe UI',int(self.s['font'])));self.note.viewport().setAutoFillBackground(False);self.stack.addWidget(self.note)
@@ -120,7 +209,7 @@ class Overlay(QWidget):
   from PySide6.QtCore import QEvent
   if e.type()==QEvent.WindowStateChange and hasattr(self,'player') and self.isMinimized():self.stop_player()
   super().changeEvent(e)
- def closeEvent(self,e):self.save();self.macros.shutdown();self.stop_player();self.guide.pause_clock();self.guide.hide_guide();self.guide.log_timer.stop();self.guide.update_timer.stop();e.accept();QApplication.quit()
+ def closeEvent(self,e):self.save();self.trade.close();self.macros.shutdown();self.stop_player();self.guide.pause_clock();self.guide.hide_guide();self.guide.log_timer.stop();self.guide.update_timer.stop();e.accept();QApplication.quit()
 if sys.platform=='win32':
  import ctypes
  ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID('Yogiz.Poe2.Overlay')
