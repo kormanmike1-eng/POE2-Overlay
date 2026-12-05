@@ -108,6 +108,11 @@ try {
   if ($Mode -eq 'setup' -or !(Test-Path (Join-Path $Root 'overlay_v29.pyw'))) {
   Status 'Copying overlay files...'; foreach ($f in @('overlay_v29.pyw','campaign.py','campaign.json','source_checks.py','log_discovery.py','twitch_player_v11.pyw','chat_macros.py','updater.py','poe2.ico')) {Copy-Item (Join-Path $Payload $f) $Root -Force}
   }
+  if (Test-Path (Join-Path $Payload 'trade-extension\manifest.json')) {
+   $extension=Join-Path $Root 'trade-extension'
+   New-Item -ItemType Directory -Force $extension | Out-Null
+   Copy-Item (Join-Path $Payload 'trade-extension\*') $extension -Recurse -Force
+  }
   $desktop=[Environment]::GetFolderPath('DesktopDirectory')
   if (!$desktop) {throw 'Windows desktop folder could not be resolved.'}
   New-Item -ItemType Directory -Path $desktop -Force | Out-Null
