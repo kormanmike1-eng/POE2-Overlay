@@ -342,7 +342,41 @@ class Overlay(QWidget):
   self.stack=QStackedWidget();right.addWidget(self.stack,1);self.note=QPlainTextEdit();self.note.setReadOnly(True);self.note.setFont(QFont('Segoe UI',int(self.s['font'])));self.note.viewport().setAutoFillBackground(False);self.stack.addWidget(self.note)
   self.video=QWidget();v=QVBoxLayout(self.video);v.setContentsMargins(0,0,0,0);r=QHBoxLayout();self.channel=QLineEdit(str(self.s['channel']));self.channel.setPlaceholderText('Twitch channel or URL');r.addWidget(self.channel);go=QPushButton('Watch');go.clicked.connect(self.watch);r.addWidget(go);v.addLayout(r);self.player=None;self.status=QLabel('Watch opens the always-on-top Edge player.');self.status.setWordWrap(True);v.addWidget(self.status,1);self.stack.addWidget(self.video);self.channel.returnPressed.connect(self.watch)
   bottom=QHBoxLayout();bottom.addStretch();grip=QToolButton(self);grip.setText('◢');grip.setFont(QFont('Segoe UI Symbol',8));grip.setFixedSize(12,12);grip.setStyleSheet('QToolButton {background:transparent;color:white;padding:0;border:0;} QToolButton:hover {background:#555;}');grip.setCursor(Qt.SizeFDiagCursor);grip.setToolTip('Drag to resize');grip.mousePressEvent=self.resize_start;grip.mouseMoveEvent=self.resize_drag;grip.mouseReleaseEvent=self.resize_end;bottom.addWidget(grip);right.addLayout(bottom)
-  self.setMinimumSize(320,300);self.resize(max(320,int(self.s['width'])),max(300,int(self.s['height'])));self.move(int(self.s['x']),int(self.s['y']));self.refresh()
+  self.setMinimumSize(320,300);self.resize(max(320,int(self.s['width'])),max(300,int(self.s['height'])));self.move(int(self.s['x']),int(self.s['y']));self.refresh();self.apply_features()
+ def feature(self,key):
+  return self.s.get('features',{}).get(key,True)
+ def apply_features(self):
+  notes,twitch=self.feature('notes'),self.feature('twitch')
+  for i,key in enumerate(('notes','notes','notes','notes','notes','switch','campaign','macros','trade','map','flipper')):
+   self.buttons[i].setVisible(notes and twitch if key=='switch' else self.feature(key))
+  if not twitch:self.stop_player()
+  if not notes and twitch:self.stack.setCurrentIndex(1)
+  elif not twitch:self.stack.setCurrentIndex(0)
+  self.stack.setVisible(notes or twitch)
+  self.header.setText('Yogiz POE2 Overlay')
+  if notes or twitch:self.refresh()
+  for b in self.buttons[:5]:b.setEnabled(self.stack.currentIndex()==0)
+  if not self.feature('campaign'):
+   self.guide.hide_guide();self.guide.pause_clock()
+  self.guide.log_timer.start() if self.feature('campaign') or self.feature('map') else self.guide.log_timer.stop()
+  self.guide.update_timer.start() if self.feature('campaign') else self.guide.update_timer.stop()
+  self.guide.feature_enabled=self.feature('campaign')
+  if not self.feature('macros'):self.macros.shutdown()
+  else:
+   self.macros.focus_timer.start();self.macros.hotkeys_active=False;self.macros.update_hotkeys()
+   if self.macros.data['visible']:self.macros.show()
+  if not self.feature('trade'):
+   self.trade.hide();self.trade.alert.hide();self.trade.timer.stop();self.trade.monitor_timer.stop()
+   if self.trade.bridge:
+    with self.trade.bridge.lock:self.trade.bridge.allowed.clear();self.trade.bridge.commands.clear();self.trade.bridge.data.clear()
+  else:
+   if self.trade.bridge:
+    with self.trade.bridge.lock:self.trade.bridge.allowed=set(self.trade.searches)
+   self.trade.timer.start();self.trade.monitor_timer.start()
+  for key,window in (('map',self.map_timer),('flipper',self.flipper)):
+   if window:
+    if self.feature(key):window.timer.start()
+    else:window.hide();window.timer.stop()
  def resize_start(self,e):
   if e.button()==Qt.LeftButton:
    self.resize_origin=e.globalPosition().toPoint();self.resize_size=self.size();e.accept()
@@ -440,8 +474,12 @@ class Overlay(QWidget):
   imp=QPushButton("Import Notes");imp.clicked.connect(self.import_notes);l.addRow(imp)
   trade_button=QPushButton("Install / Setup Chrome Trade Extension");trade_button.clicked.connect(self.install_trade_extension);l.addRow(trade_button)
   macros_button=QPushButton("Chat Macros: icons and keybinds");macros_button.clicked.connect(self.macros.configure);l.addRow(macros_button)
+  l.addRow(QLabel('Enable / Disable Features'));feature_boxes={}
+  for key,label in [('notes','Notes'),('twitch','Twitch player'),('campaign','Campaign Guide'),('macros','Chat Macros'),('trade','Live Trade'),('map','Map Timer'),('flipper','Currency Flipper')]:
+   box=QCheckBox(label);box.setChecked(self.feature(key));l.addRow(box);feature_boxes[key]=box
+  imp.setEnabled(self.feature('notes'));trade_button.setEnabled(self.feature('trade'));macros_button.setEnabled(self.feature('macros'))
   b=QDialogButtonBox(QDialogButtonBox.Ok|QDialogButtonBox.Cancel);b.accepted.connect(dlg.accept);b.rejected.connect(dlg.reject);l.addRow(b)
-  if dlg.exec():self.s['font']=fields['font'].value();self.note.setFont(QFont('Segoe UI',self.s['font']));self.resize(fields['width'].value(),fields['height'].value());self.save()
+  if dlg.exec():self.s['features']={k:b.isChecked() for k,b in feature_boxes.items()};self.apply_features();self.s['font']=fields['font'].value();self.note.setFont(QFont('Segoe UI',self.s['font']));self.resize(fields['width'].value(),fields['height'].value());self.save()
  def changeEvent(self,e):
   from PySide6.QtCore import QEvent
   if e.type()==QEvent.WindowStateChange and hasattr(self,'player') and self.isMinimized():self.stop_player()
