@@ -269,12 +269,12 @@ class MapTimer(QWidget):
   pick=QPushButton('Select game log');pick.clicked.connect(guide.pick);layout.addWidget(pick)
   self.timer=QTimer(self);self.timer.timeout.connect(self.poll);self.timer.start(250);self.refresh_timer()
  def duration(self):
-  return self.run['seconds']+(max(0,datetime.now().timestamp()-self.entered) if self.entered is not None else 0) if self.run else 0
+  return self.active_run['seconds']+(max(0,datetime.now().timestamp()-self.entered) if self.entered is not None else 0) if self.active_run else 0
  def pause(self,stamp):
-  if self.run and self.entered is not None:self.run['seconds']+=max(0,stamp-self.entered);self.entered=None
+  if self.active_run and self.entered is not None:self.active_run['seconds']+=max(0,stamp-self.entered);self.entered=None
  def finish(self,status,stamp=None):
-  if not self.run:return
-  self.pause(stamp if stamp is not None else datetime.now().timestamp());self.run['status']=status;self.finished=self.run['key'];self.history.append(self.run);self.history=self.history[-10:];self.run=None
+  if not self.active_run:return
+  self.pause(stamp if stamp is not None else datetime.now().timestamp());self.active_run['status']=status;self.finished=self.active_run['key'];self.history.append(self.active_run);self.history=self.history[-10:];self.active_run=None
   try:self.file.write_text(json.dumps(self.history),encoding='utf-8')
   except OSError:pass
   self.refresh_timer()
@@ -293,14 +293,14 @@ class MapTimer(QWidget):
   if not (enter or scene):return
   name=(enter or scene).group(1).strip().rstrip('.')
   if not self.pending_area:
-   if enter and self.run and self.entered is not None:self.run['name']=name
+   if enter and self.active_run and self.entered is not None:self.active_run['name']=name
    return
   level,area,seed=self.pending_area;self.pending_area=None;key=area+':'+seed
   is_map=bool(re.search(r'^(?:map|endgame_map|atlas_map)',area,re.I)) and not re.search(r'hideout|town|hub',area,re.I)
   if not is_map:self.pause(stamp);return
   if key==self.finished:return
-  if self.run and self.run['key']!=key:self.finish('Left / next map',stamp)
-  if not self.run:self.run={'key':key,'name':name,'level':level,'seconds':0}
+  if self.active_run and self.active_run['key']!=key:self.finish('Left / next map',stamp)
+  if not self.active_run:self.active_run={'key':key,'name':name,'level':level,'seconds':0}
   if self.entered is None:self.entered=stamp
  def poll(self):
   log=self.guide.log
@@ -318,7 +318,7 @@ class MapTimer(QWidget):
   self.refresh_timer()
  def refresh_timer(self):
   def fmt(s):return f'{int(s)//60:02d}:{int(s)%60:02d}'
-  self.zone.setText((self.run['name']+(' | Running' if self.entered is not None else ' | Paused')) if self.run else ('Waiting for a new map' if self.log else 'Waiting for game log'))
+  self.zone.setText((self.active_run['name']+(' | Running' if self.entered is not None else ' | Paused')) if self.active_run else ('Waiting for a new map' if self.log else 'Waiting for game log'))
   self.clock.setText(fmt(self.duration()))
   avg=sum(x['seconds'] for x in self.history)/len(self.history) if self.history else 0
   self.average.setText('Average (last '+str(len(self.history))+'): '+fmt(avg)+' | Maps/h: '+(f'{3600/avg:.1f}' if avg else '0'))
@@ -362,7 +362,7 @@ class Overlay(QWidget):
    details=traceback.format_exc()
    try:(path.parent/'map_timer_error.txt').write_text(details,encoding='utf-8')
    except OSError:pass
-   dialog=QMessageBox(self);dialog.setWindowFlags(Qt.Dialog|Qt.FramelessWindowHint|Qt.WindowStaysOnTopHint);dialog.setAttribute(Qt.WA_TranslucentBackground);dialog.setStyleSheet('QMessageBox{background:transparent;color:white} QLabel{background:transparent;color:white} QPushButton{background:#383838;color:white}');dialog.setText(str(exc)+'\nDetails saved to map_timer_error.txt');dialog.exec()
+   dialog=QMessageBox(self);dialog.setWindowFlags(Qt.Dialog|Qt.FramelessWindowHint|Qt.WindowStaysOnTopHint);dialog.setAttribute(Qt.WA_TranslucentBackground);dialog.setStyleSheet('QMessageBox{background:transparent;color:white} QLabel{background:transparent;color:white} QPushButton{background:#383838;color:white}');dialog.setText(str(exc)+'\nDetails saved to map_timer_error.txt');dialog.layout().addWidget(TradeTitleBar(dialog,'Yogiz POE2 Overlay | Map Timer'),0,0,1,dialog.layout().columnCount());dialog.exec()
  def toggle_guide(self):
   if self.guide.isVisible():self.guide.hide_guide()
   else:self.guide.dismissed_zone=None;self.guide.show();self.guide.raise_()
