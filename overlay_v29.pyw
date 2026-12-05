@@ -54,7 +54,7 @@ class TradeBridge(BaseHTTPRequestHandler):
 class TradeWindow(QWidget):
  def __init__(self,parent):
   super().__init__(None,Qt.Window|Qt.WindowStaysOnTopHint);self.parent_overlay=parent;self.setWindowTitle('Yogiz POE2 Overlay | Trade Settings');self.resize(540,400)
-  self.setStyleSheet('QWidget{background:#202020;color:white} QPushButton,QLineEdit,QComboBox{background:#383838;color:white;padding:5px} QComboBox QAbstractItemView{background:#303030;color:white}')
+  self.setStyleSheet('QWidget{background:transparent;color:white} QPushButton,QLineEdit,QComboBox{background:#383838;color:white;padding:5px} QComboBox QAbstractItemView{background:#303030;color:white}')
   self.file=path.parent/'trade_searches.json';self.searches=[];self.seen=set();self.last_view=None;self.bridge=None
   try:self.searches=list(dict.fromkeys(trade_url(u) for u in json.loads(self.file.read_text()) if isinstance(u,str) and trade_url(u)))
   except Exception:pass
@@ -161,7 +161,7 @@ class Overlay(QWidget):
   self.header.setText(f'Yogiz POE2 Overlay • {self.i+1}/{len(self.notes)}' if self.stack.currentIndex()==0 else 'Yogiz POE2 Overlay • Twitch');self.note.setPlainText(self.notes[self.i]);self.buttons[0].setEnabled(self.i>0 and self.stack.currentIndex()==0);self.buttons[1].setEnabled(self.i<len(self.notes)-1 and self.stack.currentIndex()==0)
  def move_note(self,d): self.i=max(0,min(len(self.notes)-1,self.i+d));self.refresh();self.save()
  def edit(self,new):
-  dlg=QDialog(self);dlg.setStyleSheet('QDialog,QMessageBox,QInputDialog {background:#202020;color:#ffffff;} QLabel {color:#ffffff;background:transparent;} QSpinBox,QLineEdit,QPlainTextEdit,QTextEdit {background:#303030;color:#ffffff;border:1px solid #666;border-radius:3px;padding:4px;selection-background-color:#506b91;selection-color:white;} QPushButton {background:#383838;color:white;border:1px solid #555;padding:6px;} QPushButton:hover {background:#505050;}');dlg.setWindowTitle('New note' if new else 'Edit note');dlg.resize(550,380);l=QVBoxLayout(dlg);editor=QPlainTextEdit('' if new else self.notes[self.i]);l.addWidget(editor);b=QDialogButtonBox(QDialogButtonBox.Save|QDialogButtonBox.Cancel);b.accepted.connect(dlg.accept);b.rejected.connect(dlg.reject);l.addWidget(b)
+  dlg=QDialog(self);dlg.setStyleSheet('QDialog,QMessageBox,QInputDialog {background:transparent;color:#ffffff;} QLabel {color:#ffffff;background:transparent;} QSpinBox,QLineEdit,QPlainTextEdit,QTextEdit {background:#303030;color:#ffffff;border:1px solid #666;border-radius:3px;padding:4px;selection-background-color:#506b91;selection-color:white;} QPushButton {background:#383838;color:white;border:1px solid #555;padding:6px;} QPushButton:hover {background:#505050;}');dlg.setWindowTitle('New note' if new else 'Edit note');dlg.resize(550,380);l=QVBoxLayout(dlg);editor=QPlainTextEdit('' if new else self.notes[self.i]);l.addWidget(editor);b=QDialogButtonBox(QDialogButtonBox.Save|QDialogButtonBox.Cancel);b.accepted.connect(dlg.accept);b.rejected.connect(dlg.reject);l.addWidget(b)
   if dlg.exec():
    if new:self.notes.append(editor.toPlainText());self.i=len(self.notes)-1
    else:self.notes[self.i]=editor.toPlainText()
@@ -230,7 +230,11 @@ if sys.platform=='win32':
 class WindowTransparency(QObject):
  def eventFilter(self,obj,event):
   if event.type()==QEvent.Show and isinstance(obj,QWidget) and obj.isWindow():
-   obj.setWindowOpacity(0.85)
+   obj.setWindowOpacity(1.0)
+   obj.setAttribute(Qt.WA_TranslucentBackground,True)
+   obj.setStyleSheet(obj.styleSheet()+'\nQWidget#'+ 'transparentOverlayWindow'+' { background: transparent; }')
+   obj.setObjectName('transparentOverlayWindow')
+   obj.setAutoFillBackground(False)
   return False
 
 app=QApplication(sys.argv)
