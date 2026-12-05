@@ -42,7 +42,12 @@ class TradeBridge(BaseHTTPRequestHandler):
    with self.server.lock:
     if url not in self.server.allowed:self.send_error(403);return
     self.server.data[url]=(datetime.now().timestamp(),d.get('items',[])[:100])
-    command=self.server.commands.pop(url,None)
+    command=None
+    pending=self.server.commands.get(url)
+    if pending:
+     if datetime.now().timestamp()-pending[1]>10:self.server.commands.pop(url,None)
+     elif any(isinstance(item,dict) and item.get('id')==pending[0] for item in d.get('items',[])):
+      command=pending[0];self.server.commands.pop(url,None)
    b=json.dumps({'command':command}).encode()
    self.send_response(200);self.send_header('Content-Type','application/json');self.end_headers();self.wfile.write(b)
   except Exception:self.send_error(400)
@@ -83,13 +88,13 @@ class TradeWindow(QWidget):
   if self.choice.currentText():webbrowser.open(self.choice.currentText())
  def go(self,u,i):
   if self.bridge:
-   with self.bridge.lock:self.bridge.commands[u]=i
+   with self.bridge.lock:self.bridge.commands[u]=(i,datetime.now().timestamp())
  def refresh(self):
   if not self.bridge:self.status.setText('Local trade bridge unavailable: port 28743 is busy.');return
   with self.bridge.lock:data=dict(self.bridge.data)
   now=datetime.now().timestamp();view=[]
   for u in self.searches:
-   stamp,items=data.get(u,(0,[]));connected=now-stamp<5
+   stamp,items=data.get(u,(0,[]));connected=now-stamp<90
    view.append((u,connected,items[:5] if connected else []))
   self.status.setText(f'{sum(v[1] for v in view)}/{len(view)} searches connected | Enable official Live Search')
   if view==self.last_view:return
