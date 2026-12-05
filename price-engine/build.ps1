@@ -1,9 +1,13 @@
 $ErrorActionPreference = 'Stop'
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $source = Join-Path $env:RUNNER_TEMP 'yogiz-price-upstream'
-$pin = 'cca30662bf31eaf38bd711e2ec1a6b899a06c40e'
+$manifest = Get-Content -LiteralPath (Join-Path $repo 'price-engine-pin.json') -Raw | ConvertFrom-Json
+$tag = [string]$manifest.tag
+$pin = [string]$manifest.commit
+if ($tag -cnotmatch '^v[0-9]+\.[0-9]+\.[0-9]+$' -or $pin -cnotmatch '^[a-f0-9]{40}$') { throw 'Invalid price engine pin.' }
+$engineName = "price-engine-$tag-$($pin.Substring(0,8))-y1"
 function Check-Native($name) { if ($LASTEXITCODE -ne 0) { throw "$name failed ($LASTEXITCODE)" } }
-git clone --depth 1 --branch v0.16.3 https://github.com/Kvan7/Exiled-Exchange-2.git $source
+git clone --depth 1 --branch $tag https://github.com/Kvan7/Exiled-Exchange-2.git $source
 Check-Native 'Upstream checkout'
 $actual = (git -C $source rev-parse HEAD).Trim()
 Check-Native 'Upstream revision'
@@ -35,9 +39,9 @@ if (!(Test-Path -LiteralPath $exe -PathType Leaf)) { throw 'Missing bundled pric
 Copy-Item -LiteralPath (Join-Path $source 'LICENSE') -Destination (Join-Path $engine 'UPSTREAM-MIT-LICENSE.txt')
 @"
 Yogiz POE2 Overlay Price Checker
-Based on Exiled Exchange 2 v0.16.3
+Based on Exiled Exchange 2 $tag
 Source: https://github.com/Kvan7/Exiled-Exchange-2/tree/$pin
 Integration modifications: https://github.com/kormanmike1-eng/POE2-Overlay/tree/main/price-engine
 Upstream copyright and license: UPSTREAM-MIT-LICENSE.txt
 "@ | Set-Content -LiteralPath (Join-Path $engine 'UPSTREAM-NOTICE.txt') -Encoding utf8
-Compress-Archive -Path (Join-Path $engine '*') -DestinationPath (Join-Path $repo 'price-engine-v0.16.3-y1.zip') -Force
+Compress-Archive -Path (Join-Path $engine '*') -DestinationPath (Join-Path $repo ($engineName+'.zip')) -Force

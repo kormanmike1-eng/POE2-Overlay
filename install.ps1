@@ -118,11 +118,11 @@ try {
   }
   Progress 90
   if ($Mode -eq 'setup' -and (Test-Path (Join-Path $Root 'notes.json'))) { Copy-Item -LiteralPath (Join-Path $Root 'notes.json') -Destination (Join-Path $Root ('notes-backup-'+(Get-Date -Format 'yyyyMMdd-HHmmss-fff')+'.json')) }
-  if ($Mode -eq 'setup' -or !(Test-Path (Join-Path $Root 'overlay_v29.pyw'))) {
-  Status 'Copying overlay files...'; foreach ($f in @('currency_engine.py','currency_flipper.py','overlay_v29.pyw','campaign.py','campaign.json','source_checks.py','log_discovery.py','twitch_player_v11.pyw','chat_macros.py','updater.py','poe2.ico')) {Copy-Item (Join-Path $Payload $f) $Root -Force}
-  }
   # Install the versioned, bundled pricing runtime only when absent.
-  $engineName='price-engine-v0.16.3-y1'
+  $pinPath=Join-Path $Payload 'price-engine-pin.json'
+  $pin=Get-Content -LiteralPath $pinPath -Raw | ConvertFrom-Json
+  if ([string]$pin.tag -cnotmatch '^v[0-9]+\.[0-9]+\.[0-9]+$' -or [string]$pin.commit -cnotmatch '^[a-f0-9]{40}$') {throw 'Invalid bundled pricing manifest.'}
+  $engineName="price-engine-$($pin.tag)-$($pin.commit.Substring(0,8))-y1"
   $engineDir=Join-Path $Root $engineName
   $engineExe=Join-Path $engineDir 'Yogiz POE2 Overlay Price Checker.exe'
   if (!(Test-Path -LiteralPath $engineExe -PathType Leaf)) {
@@ -139,6 +139,9 @@ try {
    } finally {
     if (Test-Path -LiteralPath $stagedEngine) {Remove-Item -LiteralPath $stagedEngine -Recurse -Force -ErrorAction SilentlyContinue}
    }
+  }
+  if ($Mode -eq 'setup' -or !(Test-Path (Join-Path $Root 'overlay_v29.pyw'))) {
+  Status 'Copying overlay files...'; foreach ($f in @('currency_engine.py','currency_flipper.py','overlay_v29.pyw','campaign.py','campaign.json','source_checks.py','log_discovery.py','twitch_player_v11.pyw','chat_macros.py','updater.py','poe2.ico','price-engine-pin.json')) {Copy-Item (Join-Path $Payload $f) $Root -Force}
   }
   if (!(Test-Path (Join-Path $Payload 'trade-extension\manifest.json'))) {throw 'Chrome extension missing from installer payload.'}
   if (Test-Path (Join-Path $Payload 'trade-extension\manifest.json')) {
