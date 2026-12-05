@@ -108,6 +108,7 @@ try {
   if ($Mode -eq 'setup' -or !(Test-Path (Join-Path $Root 'overlay_v29.pyw'))) {
   Status 'Copying overlay files...'; foreach ($f in @('overlay_v29.pyw','campaign.py','campaign.json','source_checks.py','log_discovery.py','twitch_player_v11.pyw','chat_macros.py','updater.py','poe2.ico')) {Copy-Item (Join-Path $Payload $f) $Root -Force}
   }
+  if (!(Test-Path (Join-Path $Payload 'trade-extension\manifest.json'))) {throw 'Chrome extension missing from installer payload.'}
   if (Test-Path (Join-Path $Payload 'trade-extension\manifest.json')) {
    $extension=Join-Path $Root 'trade-extension'
    New-Item -ItemType Directory -Force $extension | Out-Null
@@ -116,7 +117,7 @@ try {
   $desktop=[Environment]::GetFolderPath('DesktopDirectory')
   if (!$desktop) {throw 'Windows desktop folder could not be resolved.'}
   New-Item -ItemType Directory -Path $desktop -Force | Out-Null
-  $dest=Join-Path $desktop 'Yogiz Poe2 Overlay.exe'
+  $dest=Join-Path $desktop 'Yogiz POE2 Overlay.exe'
   if ($Self -ne $dest) {
    $staged=Join-Path $desktop ('Yogiz-launcher-'+[Guid]::NewGuid().ToString()+'.tmp')
    try {
