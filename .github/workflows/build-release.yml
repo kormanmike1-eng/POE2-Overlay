@@ -66,7 +66,7 @@ jobs:
         if: github.ref != 'refs/heads/main' || github.event_name == 'pull_request'
         shell: pwsh
         run: |
-          'RELEASE_EXE=YogizPoe2Overlay_IntegrationTest.exe' >> $env:GITHUB_ENV
+          'RELEASE_EXE=YogizPoe2Overlay_Setup_IntegrationTest.exe' >> $env:GITHUB_ENV
       - name: Validate Python syntax
         shell: pwsh
         run: |
@@ -74,6 +74,11 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Currency engine tests failed' }
           python -m py_compile currency_engine.py currency_flipper.py overlay_v29.pyw campaign.py chat_macros.py log_discovery.py source_checks.py twitch_player_v11.pyw updater.py
           if ($LASTEXITCODE -ne 0) { throw 'Python syntax validation failed' }
+          python -m py_compile price-engine/patch_upstream.py
+          if ($LASTEXITCODE -ne 0) { throw 'Price engine patch syntax failed' }
+          $tokens=$null; $errors=$null
+          [void][System.Management.Automation.Language.Parser]::ParseFile((Join-Path $PWD 'install.ps1'),[ref]$tokens,[ref]$errors)
+          if ($errors.Count) { throw ($errors | Out-String) }
       - name: Build pinned upstream price engine
         shell: pwsh
         run: ./price-engine/build.ps1
@@ -98,8 +103,8 @@ jobs:
         with:
           name: integration-validation-installer
           path: |
-            YogizPoe2Overlay_IntegrationTest.exe
-            YogizPoe2Overlay_IntegrationTest.exe.sha256
+            YogizPoe2Overlay_Setup_IntegrationTest.exe
+            YogizPoe2Overlay_Setup_IntegrationTest.exe.sha256
           retention-days: 7
       - name: Commit version and publish release
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
