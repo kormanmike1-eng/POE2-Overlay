@@ -132,6 +132,87 @@ class TradeTitleBar(QWidget):
  def mouseReleaseEvent(self,event):
   self.offset=None;event.accept()
 
+class ExiledExchangeComponent(QWidget):
+ """Launch the unmodified upstream portable release as a separate price-check engine."""
+ completed=Signal(object)
+ VERSION='0.16.3'
+ URL='https://github.com/Kvan7/Exiled-Exchange-2/releases/download/v0.16.3/Exiled-Exchange-2-0.16.3.exe'
+ SHA256='b136fa3f5d8fe9c80a782843f2401306c57c98b17c6746d59dfc608f7ab4e3aa'
+ SIZE=107580546
+ def __init__(self,owner):
+  super().__init__(None,Qt.Tool|Qt.FramelessWindowHint|Qt.WindowStaysOnTopHint)
+  self.owner=owner;self.busy=False;self.resize(490,310)
+  self.setStyleSheet('QLabel {color:white;} QPushButton {background:#333;color:white;padding:7px;}')
+  layout=QVBoxLayout(self);layout.addWidget(TradeTitleBar(self,'Yogiz POE2 Overlay | Exiled Exchange 2'))
+  info=QLabel('Use the original Exiled Exchange 2 price checker, including its item parser, filters and trade interface. It runs in its own overlay window.');info.setWordWrap(True);layout.addWidget(info)
+  self.status=QLabel();self.status.setWordWrap(True);layout.addWidget(self.status)
+  self.launch_button=QPushButton('Download and launch official Exiled Exchange 2 (108 MB)');self.launch_button.clicked.connect(self.launch);layout.addWidget(self.launch_button)
+  b=QPushButton('Official source and releases');b.clicked.connect(self.open_source);layout.addWidget(b)
+  b=QPushButton('Use built-in Price Checker instead');b.clicked.connect(self.use_builtin);layout.addWidget(b)
+  note=QLabel('Ctrl+D is the upstream default. Configure shortcuts in Exiled Exchange 2 itself. Review its F5/F9 chat shortcuts for conflicts. Close other copies before launching. Upstream: Kvan7 / Awakened PoE Trade contributors, MIT license.');note.setWordWrap(True);layout.addWidget(note)
+  self.completed.connect(self.finished);self.refresh_status()
+ @property
+ def executable(self):
+  return path.parent/'exiled-exchange-2'/('Exiled-Exchange-2-'+self.VERSION+'.exe')
+ def refresh_status(self):
+  self.status.setText('Official component '+self.VERSION+' | '+('Downloaded; verified before launch.' if self.executable.is_file() else 'One-time download from upstream GitHub.'))
+  self.launch_button.setText('Launch Exiled Exchange 2' if self.executable.is_file() else 'Download and launch official Exiled Exchange 2 (108 MB)')
+ def open_source(self):
+  import webbrowser
+  webbrowser.open('https://github.com/Kvan7/Exiled-Exchange-2')
+ def launch(self):
+  if self.busy:return
+  if sys.platform!='win32':self.status.setText('This integration requires Windows.');return
+  self.busy=True;self.launch_button.setEnabled(False);self.status.setText('Preparing official Exiled Exchange 2. Please wait...')
+  target=self.executable
+  def work():
+   import hashlib,urllib.request,tempfile,os
+   temporary=None
+   try:
+    def valid(file):
+     if not file.is_file() or file.stat().st_size!=self.SIZE:return False
+     digest=hashlib.sha256()
+     with file.open('rb') as stream:
+      for chunk in iter(lambda:stream.read(1024*1024),b''):digest.update(chunk)
+     return digest.hexdigest()==self.SHA256
+    if not valid(target):
+     target.parent.mkdir(parents=True,exist_ok=True)
+     digest=hashlib.sha256();total=0
+     req=urllib.request.Request(self.URL,headers={'User-Agent':'Yogiz POE2 Overlay'})
+     with tempfile.NamedTemporaryFile(dir=target.parent,suffix='.part',delete=False) as output:
+      temporary=Path(output.name)
+      with urllib.request.urlopen(req,timeout=60) as response:
+       while True:
+        chunk=response.read(1024*1024)
+        if not chunk:break
+        total+=len(chunk)
+        if total>self.SIZE:raise ValueError('Unexpected upstream file size.')
+        digest.update(chunk);output.write(chunk)
+     if total!=self.SIZE or digest.hexdigest()!=self.SHA256:raise ValueError('Upstream SHA256 verification failed. File was not launched.')
+     os.replace(temporary,target);temporary=None
+    self.completed.emit({'ok':True})
+   except Exception as exc:self.completed.emit({'ok':False,'error':str(exc)})
+   finally:
+    if temporary is not None:
+     try:temporary.unlink(missing_ok=True)
+     except OSError:pass
+  threading.Thread(target=work,daemon=True).start()
+ def finished(self,result):
+  self.busy=False;self.launch_button.setEnabled(True);self.refresh_status()
+  if not result['ok']:self.status.setText(result['error']);return
+  if not self.owner.feature('price'):self.status.setText('Price Checker is disabled. Enable it before launching.');return
+  try:
+   subprocess.Popen([str(self.executable)],cwd=str(self.executable.parent))
+  except OSError as exc:self.status.setText('Launch failed: '+str(exc));return
+  self.owner.s['price_engine']='exiled';self.owner.save()
+  if self.owner.price_checker:self.owner.price_checker.hide()
+  self.status.setText('Launch requested. Wait for the Exiled Exchange 2 startup banner, then hover an item and press Ctrl+D. Built-in shortcut is disabled to avoid conflicts.')
+ def use_builtin(self):
+  if self.busy:self.status.setText('Wait for the download to finish.');return
+  QMessageBox.information(self,'Yogiz POE2 Overlay','Close Exiled Exchange 2 from its system tray before using the built-in shortcut.')
+  self.owner.s['price_engine']='builtin';self.owner.save();self.hide();self.owner.toggle_price_checker()
+
+
 class PriceChecker(QWidget):
  result_ready=Signal(object)
  def __init__(self,owner):
@@ -142,6 +223,7 @@ class PriceChecker(QWidget):
   l=QVBoxLayout(self);l.addWidget(TradeTitleBar(self,'Yogiz POE2 Overlay | Price Checker'))
   top=QHBoxLayout();top.addWidget(QLabel('League'));self.league=QLineEdit(owner.s.get('price_league','Forbidden Rites'));top.addWidget(self.league,1)
   self.keybind_button=QPushButton();self.keybind_button.clicked.connect(self.configure_keybind);top.addWidget(self.keybind_button);l.addLayout(top);self.refresh_keybind()
+  upstream=QPushButton('Use Exiled Exchange 2');upstream.clicked.connect(owner.open_exiled_exchange);l.addWidget(upstream)
   self.item_label=QLabel('Hover an item and use your shortcut.');self.item_label.setWordWrap(True);l.addWidget(self.item_label)
   self.raw=QPlainTextEdit();self.raw.setPlaceholderText('Optional: paste copied item text here.');self.raw.setMaximumHeight(85);self.raw.hide()
   row=QHBoxLayout();b=QPushButton('Item text');b.clicked.connect(lambda:self.raw.setVisible(not self.raw.isVisible()));row.addWidget(b)
@@ -501,7 +583,7 @@ class PriceHotkey(QObject):
   u.GetClipboardSequenceNumber.restype=wintypes.DWORD
   fg=u.GetForegroundWindow();title=ctypes.create_unicode_buffer(512);u.GetWindowTextW(fg,title,512)
   s=self.owner.s
-  if not self.owner.feature('price') or not s.get('price_hotkey_enabled',True) or title.value.strip().lower()!='path of exile 2':
+  if not self.owner.feature('price') or s.get('price_engine')=='exiled' or not s.get('price_hotkey_enabled',True) or title.value.strip().lower()!='path of exile 2':
    self.pressed=False;self.pending=None;self.capture=None;return
   def down(v):return bool(u.GetAsyncKeyState(v)&0x8000)
   if self.capture:
@@ -539,7 +621,7 @@ class Overlay(QWidget):
   except Exception as e: QMessageBox.warning(self,'Notes could not load',str(e));raise
   self.setStyleSheet('QToolButton,QPushButton {background:#252525;color:white;border:0;padding:5px;} QToolButton:hover,QPushButton:hover {background:#555;} QLabel {color:white;} QPlainTextEdit {background:transparent;color:white;border:0;} QMessageBox {background:#202020;color:white;}')
   layout=QHBoxLayout(self);layout.setContentsMargins(2,2,2,2);layout.setSpacing(4);tools=QVBoxLayout();tools.setSpacing(1);layout.addLayout(tools)
-  self.trade=TradeWindow(self);self.guide=Guide();self.map_timer=None;self.flipper=None;self.price_checker=None;self.macros=Bar(self);self.buttons=[];self.updater=Updater(self);QTimer.singleShot(1800,self.updater.check)
+  self.trade=TradeWindow(self);self.guide=Guide();self.map_timer=None;self.flipper=None;self.price_checker=None;self.exiled_exchange=None;self.macros=Bar(self);self.buttons=[];self.updater=Updater(self);QTimer.singleShot(1800,self.updater.check)
   for symbol,tip,fn in [('↑','Previous note',lambda:self.move_note(-1)),('↓','Next note',lambda:self.move_note(1)),('+','New note',lambda:self.edit(True)),('−','Delete note',self.delete),('✎','Edit note',lambda:self.edit(False)),('▣','Switch Notes / Twitch',self.toggle),('▤','Show / hide campaign (auto updates every 6h)',self.toggle_guide),('C','Chat macros: clickable icons and keybinds',self.macros.toggle_bar),('↗','Live Trade',self.trade.show),('◷','Map Timer (show / hide)',self.toggle_map_timer),('¤','Currency Flipper',self.toggle_flipper),('$','Price Checker',self.toggle_price_checker),('⚙','Settings',self.settings),('—','Minimize',self.showMinimized),('×','Close',self.close)]:
    b=QToolButton();b.setText(symbol);b.setToolTip(tip);b.setFixedSize(26,26);b.setFont(QFont('Segoe UI Symbol',11));b.clicked.connect(fn);tools.addWidget(b);
    if tip=='Switch Notes / Twitch':
@@ -556,7 +638,9 @@ class Overlay(QWidget):
   notes,twitch=self.feature('notes'),self.feature('twitch')
   for i,key in enumerate(('notes','notes','notes','notes','notes','switch','campaign','macros','trade','map','flipper','price')):
    self.buttons[i].setHidden(not (notes and twitch if key=='switch' else self.feature(key)))
-  if not self.feature('price') and self.price_checker:self.price_checker.hide()
+  if not self.feature('price'):
+   if self.price_checker:self.price_checker.hide()
+   if self.exiled_exchange:self.exiled_exchange.hide()
   if not twitch:self.stop_player()
   if not notes and twitch:self.stack.setCurrentIndex(1)
   elif not twitch:self.stack.setCurrentIndex(0)
@@ -594,8 +678,13 @@ class Overlay(QWidget):
  def resize_end(self,e):
   if hasattr(self,'resize_origin'):del self.resize_origin;self.save()
   e.accept()
+ def open_exiled_exchange(self):
+  if not self.feature('price'):return
+  if self.exiled_exchange is None:self.exiled_exchange=ExiledExchangeComponent(self)
+  self.exiled_exchange.show();self.exiled_exchange.raise_()
  def toggle_price_checker(self):
   if not self.feature('price'):return
+  if self.s.get('price_engine')=='exiled':self.open_exiled_exchange();return
   if self.price_checker is None:self.price_checker=PriceChecker(self)
   self.price_checker.show();self.price_checker.read_clipboard()
  def toggle_flipper(self):
