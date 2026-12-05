@@ -41,7 +41,9 @@ class TradeBridge(BaseHTTPRequestHandler):
    d=json.loads(self.rfile.read(n));url=trade_url(d.get('url',''))
    with self.server.lock:
     if url not in self.server.allowed:self.send_error(403);return
-    self.server.data[url]=(datetime.now().timestamp(),d.get('items',[])[:100])
+    if d.get('live') is True:
+     self.server.data[url]=(datetime.now().timestamp(),d.get('items',[])[:100])
+    elif url not in self.server.data:self.server.data[url]=(datetime.now().timestamp(),[])
     command=None
     pending=self.server.commands.get(url)
     if pending:
