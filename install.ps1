@@ -106,7 +106,7 @@ try {
   Progress 90
   if ($Mode -eq 'setup' -and (Test-Path (Join-Path $Root 'notes.json'))) { Copy-Item -LiteralPath (Join-Path $Root 'notes.json') -Destination (Join-Path $Root ('notes-backup-'+(Get-Date -Format 'yyyyMMdd-HHmmss-fff')+'.json')) }
   if ($Mode -eq 'setup' -or !(Test-Path (Join-Path $Root 'overlay_v29.pyw'))) {
-  Status 'Copying overlay files...'; foreach ($f in @('overlay_v29.pyw','campaign.py','campaign.json','source_checks.py','log_discovery.py','twitch_player_v11.pyw','chat_macros.py','updater.py','poe2.ico')) {Copy-Item (Join-Path $Payload $f) $Root -Force}
+  Status 'Copying overlay files...'; foreach ($f in @('currency_engine.py','currency_flipper.py','overlay_v29.pyw','campaign.py','campaign.json','source_checks.py','log_discovery.py','twitch_player_v11.pyw','chat_macros.py','updater.py','poe2.ico')) {Copy-Item (Join-Path $Payload $f) $Root -Force}
   }
   if (!(Test-Path (Join-Path $Payload 'trade-extension\manifest.json'))) {throw 'Chrome extension missing from installer payload.'}
   if (Test-Path (Join-Path $Payload 'trade-extension\manifest.json')) {
