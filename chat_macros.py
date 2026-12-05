@@ -243,6 +243,7 @@ class Editor(QDialog):
         self.setMinimumSize(490, 390)
         self.setStyleSheet('QDialog{background:#202020;color:white;} QLabel,QCheckBox{color:white;} '
             'QLineEdit,QListWidget,QComboBox{background:#303030;color:white;border:1px solid #666;padding:4px;} '
+            'QComboBox QAbstractItemView{background:#303030;color:#ffffff;selection-background-color:#555555;selection-color:#ffffff;border:1px solid #666;} '
             'QPushButton{background:#333;color:white;border:1px solid #555;padding:6px;}')
         self.items = [dict(m) for m in data['macros']]
         root = QVBoxLayout(self)
