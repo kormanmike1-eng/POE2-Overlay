@@ -10,7 +10,7 @@
  const current=new Set();
  for(const b of candidates){
  const row=b.closest('.resultset > .row,.resultset .result')||b.closest('[data-id],.resultset .row');if(!row)continue;
- const id=row.getAttribute('data-id')||row.innerText.replace(/\s+/g,' ').slice(0,500);if(current.has(id))continue;current.add(id);buttons.set(id,b);
+ const id=row.getAttribute('data-id')||(row.querySelector('[data-id]')?.getAttribute('data-id')||row.innerText.replace(/listed\s+(just now|\d+\s+\w+\s+ago)/gi,'').replace(/\s+/g,' ').slice(0,500));if(current.has(id))continue;current.add(id);buttons.set(id,b);
  const raw=row.querySelector('.price,.listing-price,[data-price],.price-label')?.textContent.trim()||row.innerText;
  const match=raw.match(/(?:Asking Price:\s*)?(\d+(?:\.\d+)?)\s*[×x]?\s*(Divine Orb|Exalted Orb|Chaos Orb|Mirror of Kalandra|Regal Orb|Orb of Alchemy|Orb of Annulment)/i);
  if(match){if(live&&initialized&&!seen.has(id)){fresh.set(id,{id,name:itemName(row),price:Number(match[1]),currency:match[2],time:Date.now()});pending=true;}if(fresh.has(id)){const item=fresh.get(id),name=itemName(row);if(name!=='Item name unavailable'&&name!==item.name){item.name=name;pending=true;}}seen.add(id);}
@@ -22,8 +22,8 @@
  let queued=false;new MutationObserver(()=>{if(!queued){queued=true;queueMicrotask(()=>{queued=false;scan();if(pending)sync()})}}).observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['disabled']});
  scan();
  async function sync(){if(busy)return;busy=true;pending=false;try{
- const reply=await chrome.runtime.sendMessage({type:'trade-sync',url:location.href,items:[...fresh.values()].reverse().slice(0,100)});
- if(reply?.command){scan();const b=buttons.get(reply.command);if(b?.isConnected&&!b.disabled)b.click();}
+ const reply=await chrome.runtime.sendMessage({type:'trade-sync',url:location.href,live:/\/live\/?$/.test(location.pathname),items:[...fresh.values()].reverse().slice(0,100)});
+ if(reply?.command&&/\/live\/?$/.test(location.pathname)){scan();const b=buttons.get(reply.command);if(b?.isConnected&&!b.disabled)b.click();}
  }catch{}finally{busy=false;if(pending)sync()}}
  setInterval(()=>{scan();sync()},500);sync();
 })();

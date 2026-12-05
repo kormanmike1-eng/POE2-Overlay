@@ -41,7 +41,9 @@ class TradeBridge(BaseHTTPRequestHandler):
    d=json.loads(self.rfile.read(n));url=trade_url(d.get('url',''))
    with self.server.lock:
     if url not in self.server.allowed:self.send_error(403);return
-    self.server.data[url]=(datetime.now().timestamp(),d.get('items',[])[:100])
+    if d.get('live') is True:
+     self.server.data[url]=(datetime.now().timestamp(),d.get('items',[])[:100])
+    elif url not in self.server.data:self.server.data[url]=(datetime.now().timestamp(),[])
     command=None
     pending=self.server.commands.get(url)
     if pending:
@@ -51,43 +53,64 @@ class TradeBridge(BaseHTTPRequestHandler):
    b=json.dumps({'command':command}).encode()
    self.send_response(200);self.send_header('Content-Type','application/json');self.end_headers();self.wfile.write(b)
   except Exception:self.send_error(400)
+class TradeTitleBar(QWidget):
+ def __init__(self,window,title):
+  super().__init__(window);self.target=window;self.offset=None
+  layout=QHBoxLayout(self);layout.setContentsMargins(4,2,4,2)
+  label=QLabel(title);label.setAttribute(Qt.WA_TransparentForMouseEvents);layout.addWidget(label,1)
+  close=QPushButton('×');close.setFixedWidth(26);close.clicked.connect(window.hide);layout.addWidget(close)
+  self.setStyleSheet('TradeTitleBar {background:transparent;} QLabel {color:white;font-weight:bold;}')
+  self.setCursor(Qt.SizeAllCursor)
+ def mousePressEvent(self,event):
+  if event.button()==Qt.LeftButton:self.offset=event.globalPosition().toPoint()-self.target.frameGeometry().topLeft();event.accept()
+ def mouseMoveEvent(self,event):
+  if self.offset is not None and event.buttons() & Qt.LeftButton:self.target.move(event.globalPosition().toPoint()-self.offset);event.accept()
+ def mouseReleaseEvent(self,event):
+  self.offset=None;event.accept()
+
 class TradeWindow(QWidget):
  def __init__(self,parent):
   super().__init__(None,Qt.Window|Qt.WindowStaysOnTopHint|Qt.FramelessWindowHint);self.setAttribute(Qt.WA_TranslucentBackground,True);self.parent_overlay=parent;self.setWindowTitle('Yogiz POE2 Overlay | Trade Settings');self.resize(540,400)
   self.setStyleSheet('QWidget{background:transparent;color:white} QPushButton,QLineEdit,QComboBox{background:#383838;color:white;padding:5px} QComboBox QAbstractItemView{background:#303030;color:white}')
-  self.file=path.parent/'trade_searches.json';self.searches=[];self.seen=set();self.last_view=None;self.bridge=None
-  try:self.searches=list(dict.fromkeys(trade_url(u) for u in json.loads(self.file.read_text()) if isinstance(u,str) and trade_url(u)))
+  self.file=path.parent/'trade_searches.json';self.searches=[];self.names={};self.seen=set();self.last_view=None;self.bridge=None
+  try:
+   saved=json.loads(self.file.read_text());entries=saved if isinstance(saved,list) else []
+   for entry in entries:
+    u=trade_url(entry if isinstance(entry,str) else entry.get('url',''))
+    if u and u not in self.searches:self.searches.append(u);self.names[u]=entry.get('name','') if isinstance(entry,dict) else ''
   except Exception:pass
   try:
    self.bridge=ThreadingHTTPServer(('127.0.0.1',28743),TradeBridge);self.bridge.lock=threading.Lock();self.bridge.allowed=set(self.searches);self.bridge.data={};self.bridge.commands={};threading.Thread(target=self.bridge.serve_forever,daemon=True).start()
   except OSError:pass
-  layout=QVBoxLayout(self);line=QHBoxLayout();self.url=QLineEdit();self.url.setPlaceholderText('Paste official POE2 trade search URL');line.addWidget(self.url,1);add=QPushButton('Add');add.clicked.connect(self.add);line.addWidget(add);layout.addLayout(line)
+  layout=QVBoxLayout(self);layout.addWidget(TradeTitleBar(self,'Yogiz POE2 Overlay | Trade Settings'));self.name_input=QLineEdit();self.name_input.setPlaceholderText('Search name (optional)');layout.addWidget(self.name_input);line=QHBoxLayout();self.url=QLineEdit();self.url.setPlaceholderText('Paste official POE2 trade search URL');line.addWidget(self.url,1);add=QPushButton('Add');add.clicked.connect(self.add);line.addWidget(add);layout.addLayout(line)
   line=QHBoxLayout();self.choice=QComboBox();self.choice.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon);self.choice.setMinimumContentsLength(20);line.addWidget(self.choice,1)
   for label,fn in [('Open search',self.open_search),('Remove',self.remove),('Setup & Rules',self.rules)]:
    b=QPushButton(label);b.clicked.connect(fn);line.addWidget(b)
-  layout.addLayout(line);close_settings=QPushButton('Close settings');close_settings.clicked.connect(self.hide);layout.addWidget(close_settings);self.sound=QCheckBox('Sound alerts');layout.addWidget(self.sound);self.popup=QCheckBox('Show window on new listing');self.popup.setChecked(True);layout.addWidget(self.popup);self.setAttribute(Qt.WA_ShowWithoutActivating,True);self.status=QLabel();layout.addWidget(self.status)
-  self.alert=QWidget(None,Qt.Tool|Qt.WindowStaysOnTopHint|Qt.FramelessWindowHint);self.alert.setAttribute(Qt.WA_TranslucentBackground,True);self.alert.setWindowTitle('Yogiz POE2 Overlay | Trade Alerts');self.alert.setAttribute(Qt.WA_ShowWithoutActivating,True);self.alert.resize(380,260);self.alert.setStyleSheet(self.styleSheet());alert_layout=QVBoxLayout(self.alert);close_alert=QPushButton('Close alerts');close_alert.clicked.connect(self.alert.hide);alert_layout.addWidget(close_alert)
+  layout.addLayout(line);self.sound=QCheckBox('Sound alerts');layout.addWidget(self.sound);self.popup=QCheckBox('Show window on new listing');self.popup.setChecked(True);layout.addWidget(self.popup);self.setAttribute(Qt.WA_ShowWithoutActivating,True);self.status=QLabel();layout.addWidget(self.status)
+  self.alert=QWidget(None,Qt.Tool|Qt.WindowStaysOnTopHint|Qt.FramelessWindowHint);self.alert.setAttribute(Qt.WA_TranslucentBackground,True);self.alert.setWindowTitle('Yogiz POE2 Overlay | Trade Alerts');self.alert.setAttribute(Qt.WA_ShowWithoutActivating,True);self.alert.resize(380,260);self.alert.setStyleSheet(self.styleSheet());alert_layout=QVBoxLayout(self.alert);alert_layout.addWidget(TradeTitleBar(self.alert,'Yogiz POE2 Overlay | Trade Alerts'))
   show_alert=QPushButton('Show trade alerts');show_alert.clicked.connect(self.alert.show);layout.addWidget(show_alert)
   scroll=QScrollArea();scroll.setWidgetResizable(True);self.results=QWidget();self.rows=QVBoxLayout(self.results);scroll.setWidget(self.results);alert_layout.addWidget(scroll,1)
   self.refresh_choices();self.timer=QTimer(self);self.timer.timeout.connect(self.refresh);self.timer.start(100)
  def rules(self):QMessageBox.information(self,'Yogiz POE2 Overlay | Trade Setup & Rules',TRADE_RULES)
  def refresh_choices(self):
-  self.choice.clear();self.choice.addItems(self.searches)
+  self.choice.clear()
+  for i,u in enumerate(self.searches):self.choice.addItem(self.names.get(u) or f'Search {i+1}',u)
   if self.bridge:
    with self.bridge.lock:self.bridge.allowed=set(self.searches)
  def save(self):
-  self.file.write_text(json.dumps(self.searches),encoding='utf-8');self.refresh_choices()
+  self.file.write_text(json.dumps([{'url':u,'name':self.names.get(u,'')} for u in self.searches]),encoding='utf-8');self.refresh_choices()
  def add(self):
   u=trade_url(self.url.text())
   if not u:QMessageBox.warning(self,'Yogiz POE2 Overlay','Paste an official POE2 trade search URL.');return
-  if u not in self.searches:self.searches.append(u);self.save()
-  self.choice.setCurrentText(u);self.url.clear()
+  if u not in self.searches:self.searches.append(u)
+  if self.name_input.text().strip():self.names[u]=self.name_input.text().strip()
+  self.save();self.choice.setCurrentIndex(self.choice.findData(u));self.url.clear();self.name_input.clear()
  def remove(self):
-  u=self.choice.currentText()
+  u=self.choice.currentData()
   if u in self.searches:self.searches.remove(u);self.save()
  def open_search(self):
   import webbrowser
-  u=self.choice.currentText()
+  u=self.choice.currentData()
   if u:
    if self.bridge:
     with self.bridge.lock:
@@ -105,14 +128,14 @@ class TradeWindow(QWidget):
   for u in self.searches:
    stamp,items=data.get(u,(0,[]));connected=now-stamp<90
    view.append((u,connected,items[:5] if connected else []))
-  self.status.setText(f'{sum(v[1] for v in view)}/{len(view)} searches connected | Enable official Live Search')
+  self.status.setText(f'{sum(v[1] for v in view)}/{len(view)} searches connected\n'+'\n'.join((self.names.get(u) or f'Search {i+1}')+(': Connected' if connected else ': Waiting for Chrome') for i,(u,connected,_) in enumerate(view)))
   if view==self.last_view:return
   self.last_view=view
   while self.rows.count():
    item=self.rows.takeAt(0)
    if item.widget():item.widget().deleteLater()
   for u,connected,items in view:
-   title=QLabel(('Search ' if connected else 'Disconnected search ')+str(self.searches.index(u)+1));self.rows.addWidget(title)
+   title=QLabel(('Search ' if connected else 'Disconnected search ')+(self.names.get(u) or str(self.searches.index(u)+1)));self.rows.addWidget(title)
    for item in items:
     if not isinstance(item,dict) or not all(k in item for k in ('id','price','currency')):continue
     key=(u,item['id'])
@@ -122,7 +145,7 @@ class TradeWindow(QWidget):
      if self.popup.isChecked():
       if self.alert.isMinimized():self.alert.setWindowState(self.alert.windowState() & ~Qt.WindowMinimized)
       self.alert.show();self.alert.raise_()
-    name=QLabel(str(item.get('name') or 'Unknown item'));name.setTextFormat(Qt.PlainText);name.setWordWrap(True);self.rows.addWidget(name)
+    name=QLabel(str((item.get('name') if item.get('name') not in (None,'','Item name unavailable','Unknown item') else self.names.get(u)) or 'Item name unavailable'));name.setTextFormat(Qt.PlainText);name.setWordWrap(True);self.rows.addWidget(name)
     b=QPushButton(str(item['price'])+' '+str(item['currency'])+' | Go to Hideout');b.clicked.connect(lambda checked=False,u=u,i=item['id']:self.go(u,i));self.rows.addWidget(b)
   if not any(items for _,_,items in view):self.rows.addWidget(QLabel('Waiting for new available listings…'))
   self.rows.addStretch()
