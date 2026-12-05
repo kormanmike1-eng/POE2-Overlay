@@ -134,46 +134,57 @@ class TradeTitleBar(QWidget):
 
 class BundledPriceChecker(QWidget):
  def __init__(self,owner):
-  super().__init__(None,Qt.Tool|Qt.FramelessWindowHint|Qt.WindowStaysOnTopHint)
-  self.owner=owner;self.process=None;self.resize(490,280)
-  self.setStyleSheet('QLabel,QCheckBox {color:white;} QPushButton {background:#333;color:white;padding:7px;}')
+  super().__init__(None,Qt.Window|Qt.FramelessWindowHint|Qt.WindowStaysOnTopHint)
+  self.owner=owner;self.process=None;self.stopping=False;self.last_error='';self.resize(490,290)
+  self.setWindowTitle('Yogiz POE2 Overlay | Price Checker')
+  self.setProperty('opaqueInteractive',True)
+  self.setAttribute(Qt.WA_TranslucentBackground,False);self.setAttribute(Qt.WA_TransparentForMouseEvents,False);self.setAutoFillBackground(True)
+  self.setStyleSheet('QWidget {background:#202020;color:white;} QLabel {background:transparent;} QPushButton {background:#383838;color:white;padding:8px;border:1px solid #666;border-radius:4px;} QPushButton:hover {background:#505050;} QPushButton:disabled {background:#252525;color:#777;border-color:#333;} QPushButton:checked {background:#345b45;}')
   layout=QVBoxLayout(self);layout.addWidget(TradeTitleBar(self,'Yogiz POE2 Overlay | Price Checker'))
-  info=QLabel('Hover an item in POE2 and press Ctrl+D. Use Ctrl+Alt+D to keep the price window open. Shift+Space opens the pricing settings and league selector.');info.setWordWrap(True);layout.addWidget(info)
+  info=QLabel('Hover an item in POE2 and press Ctrl+D. Use Ctrl+Alt+D to keep the price window open. Shift+Space opens pricing settings and league selection.');info.setWordWrap(True);layout.addWidget(info)
   self.status=QLabel();self.status.setWordWrap(True);layout.addWidget(self.status)
   self.launch_button=QPushButton('Start Price Checker');self.launch_button.clicked.connect(self.launch);layout.addWidget(self.launch_button)
-  b=QPushButton('Stop Price Checker');b.clicked.connect(self.stop);layout.addWidget(b)
-  auto=QCheckBox('Start Price Checker with Yogiz POE2 Overlay');auto.setChecked(owner.s.get('bundled_price_autostart',True));auto.toggled.connect(self.set_autostart);layout.addWidget(auto)
+  self.stop_button=QPushButton('Stop Price Checker');self.stop_button.clicked.connect(self.stop);layout.addWidget(self.stop_button)
+  self.auto_button=QPushButton();self.auto_button.setCheckable(True);self.auto_button.setChecked(bool(owner.s.get('bundled_price_autostart',True)));self.auto_button.toggled.connect(self.set_autostart);self.update_auto_label();layout.addWidget(self.auto_button)
   note=QLabel('Built-in pricing component based on Exiled Exchange 2 v0.16.3 (MIT). No separate installation required.');note.setWordWrap(True);layout.addWidget(note)
-  self.timer=QTimer(self);self.timer.timeout.connect(self.refresh_status);self.timer.start(1000);self.refresh_status()
+  self.timer=QTimer(self);self.timer.timeout.connect(self.refresh_status);self.timer.start(250);self.refresh_status()
  @property
  def executable(self):
   return path.parent/'price-engine-v0.16.3-y1'/'Yogiz POE2 Overlay Price Checker.exe'
  def running(self):
   return self.process is not None and self.process.poll() is None
  def refresh_status(self):
-  self.launch_button.setEnabled(not self.running() and self.executable.is_file())
-  if self.running():self.status.setText('Pricing component running. Return to POE2 and press Ctrl+D.')
+  running=self.running()
+  if self.stopping and not running:self.stopping=False
+  self.launch_button.setEnabled(not running and self.executable.is_file() and self.owner.feature('price'))
+  self.stop_button.setEnabled(running and not self.stopping)
+  if self.last_error:self.status.setText(self.last_error)
+  elif self.stopping:self.status.setText('Stopping Price Checker...')
+  elif running:self.status.setText('Price Checker running. Return to POE2 and press Ctrl+D.')
   elif not self.executable.is_file():self.status.setText('Bundled pricing files are missing. Reinstall Yogiz POE2 Overlay.')
-  elif self.process is not None:self.status.setText('Pricing component stopped (exit '+str(self.process.returncode)+').')
-  else:self.status.setText('Pricing component stopped.')
+  else:self.status.setText('Price Checker stopped. Click Start to enable Ctrl+D.')
  def launch(self):
   import os
   if self.running() or not self.owner.feature('price'):return
+  self.last_error=''
   if not self.executable.is_file():self.refresh_status();return
   try:
    data=path.parent/'price-engine-settings';data.mkdir(parents=True,exist_ok=True)
    env=os.environ.copy();env.update(YOGIZ_PRICE_DATA=str(data),YOGIZ_PRICE_PARENT=str(os.getpid()))
    self.process=subprocess.Popen([str(self.executable),'--no-updates'],cwd=str(self.executable.parent),env=env)
-   self.refresh_status()
-  except OSError as exc:
-   QMessageBox.warning(self,'Yogiz POE2 Overlay | Price Checker',str(exc))
- def stop(self):
-  if self.running():
-   try:self.process.terminate()
-   except OSError:pass
+  except OSError as exc:self.last_error='Could not start Price Checker: '+str(exc)
   self.refresh_status()
+ def stop(self):
+  self.last_error=''
+  if self.running():
+   self.stopping=True
+   try:self.process.terminate()
+   except OSError as exc:self.stopping=False;self.last_error='Could not stop Price Checker: '+str(exc)
+  self.refresh_status()
+ def update_auto_label(self):
+  self.auto_button.setText('Start with Yogiz POE2 Overlay: '+('Enabled' if self.auto_button.isChecked() else 'Disabled'))
  def set_autostart(self,enabled):
-  self.owner.s['bundled_price_autostart']=enabled;self.owner.save()
+  self.owner.s['bundled_price_autostart']=bool(enabled);self.owner.save();self.update_auto_label()
 
 
 class TradeWindow(QWidget):
@@ -443,7 +454,7 @@ class Overlay(QWidget):
  def toggle_price_checker(self):
   if not self.feature('price'):return
   if self.bundled_price is None:self.bundled_price=BundledPriceChecker(self)
-  self.bundled_price.show();self.bundled_price.raise_();self.bundled_price.launch()
+  self.bundled_price.refresh_status();self.bundled_price.show();self.bundled_price.raise_();self.bundled_price.activateWindow()
  def toggle_flipper(self):
   try:
    if self.flipper is None:
@@ -553,6 +564,8 @@ if sys.platform=='win32':
 class WindowTransparency(QObject):
  def eventFilter(self,obj,event):
   if event.type()==QEvent.Show and isinstance(obj,QWidget) and obj.isWindow():
+   if obj.property('opaqueInteractive'):
+    return False
    if obj.windowType() in (Qt.Popup,Qt.ToolTip):
     obj.setAttribute(Qt.WA_TranslucentBackground,False)
     obj.setWindowOpacity(1.0)
