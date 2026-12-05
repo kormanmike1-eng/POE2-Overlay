@@ -10,15 +10,15 @@
  const match=raw.match(/(?:Asking Price:\s*)?(\d+(?:\.\d+)?)\s*[×x]?\s*(Divine Orb|Exalted Orb|Chaos Orb|Mirror of Kalandra|Regal Orb|Orb of Alchemy|Orb of Annulment)/i);
  if(match){if(initialized&&!seen.has(id)){fresh.set(id,{id,price:Number(match[1]),currency:match[2],time:Date.now()});pending=true;}seen.add(id);}
  }
- for(const id of buttons.keys())if(!current.has(id))buttons.delete(id);
+ for(const id of buttons.keys())if(!current.has(id)){buttons.delete(id);fresh.delete(id);}
  if(current.size)initialized=true;
  while(fresh.size>100)fresh.delete(fresh.keys().next().value);
  }
  let queued=false;new MutationObserver(()=>{if(!queued){queued=true;queueMicrotask(()=>{queued=false;scan();if(pending)sync()})}}).observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['disabled']});
  scan();
  async function sync(){if(busy)return;busy=true;pending=false;try{
- const reply=await chrome.runtime.sendMessage({type:'trade-sync',items:[...fresh.values()].reverse().slice(0,100)});
- if(reply?.command){const b=buttons.get(reply.command);if(b?.isConnected&&!b.disabled)b.click();}
+ const reply=await chrome.runtime.sendMessage({type:'trade-sync',url:location.href,items:[...fresh.values()].reverse().slice(0,100)});
+ if(reply?.command){scan();const b=buttons.get(reply.command);if(b?.isConnected&&!b.disabled)b.click();}
  }catch{}finally{busy=false;if(pending)sync()}}
  setInterval(()=>{scan();sync()},500);sync();
 })();
