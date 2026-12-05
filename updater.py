@@ -3,7 +3,7 @@ from pathlib import Path
 from PySide6.QtCore import QObject,Signal
 from PySide6.QtWidgets import QMessageBox
 import threading
-VERSION=17
+VERSION=18
 REPO='kormanmike1-eng/POE2-Overlay'
 class Updater(QObject):
     result=Signal(object,bool)
@@ -30,7 +30,6 @@ class Updater(QObject):
         if n<=VERSION or not a:
             if manual:QMessageBox.information(self.parent,'Updates','No newer installer available.')
             return
-        if QMessageBox.question(self.parent,'Update available',f'Install Yogiz v{n}? Your overlay will close during installation.')!=QMessageBox.Yes:return
         try:
             digest=a.get('digest','') or ''
             if not re.fullmatch(r'sha256:[0-9a-f]{64}',digest):raise ValueError('Release is missing a verified SHA-256 digest.')
