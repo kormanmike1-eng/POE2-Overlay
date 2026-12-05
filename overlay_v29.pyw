@@ -10,6 +10,7 @@ from PySide6.QtWidgets import *
 from campaign import Guide
 from chat_macros import Bar
 from updater import Updater
+from whisper_control import create_control
 path=Path(__file__).resolve().parent/'notes.json'
 class Handler(BaseHTTPRequestHandler):
  def do_GET(self):
@@ -462,7 +463,7 @@ class Overlay(QWidget):
   except Exception as e: QMessageBox.warning(self,'Notes could not load',str(e));raise
   self.setStyleSheet('QToolButton,QPushButton {background:#252525;color:white;border:0;padding:5px;} QToolButton:hover,QPushButton:hover {background:#555;} QLabel {color:white;} QPlainTextEdit {background:transparent;color:white;border:0;} QMessageBox {background:#202020;color:white;}')
   layout=QHBoxLayout(self);layout.setContentsMargins(2,2,2,2);layout.setSpacing(4);tools=QVBoxLayout();tools.setSpacing(1);layout.addLayout(tools)
-  self.trade=TradeWindow(self);self.guide=Guide();self.map_timer=None;self.flipper=None;self.bundled_price=None;self.macros=Bar(self);self.buttons=[];self.updater=Updater(self);QTimer.singleShot(1800,self.updater.check)
+  self.trade=TradeWindow(self);self.guide=Guide();self.whisper=create_control(self,path.parent);self.map_timer=None;self.flipper=None;self.bundled_price=None;self.macros=Bar(self);self.buttons=[];self.updater=Updater(self);QTimer.singleShot(1800,self.updater.check)
   for symbol,tip,fn in [('↑','Previous note',lambda:self.move_note(-1)),('↓','Next note',lambda:self.move_note(1)),('+','New note',lambda:self.edit(True)),('−','Delete note',self.delete),('✎','Edit note',lambda:self.edit(False)),('▣','Switch Notes / Twitch',self.toggle),('▤','Show / hide campaign (auto updates every 6h)',self.toggle_guide),('C','Chat macros: clickable icons and keybinds',self.macros.toggle_bar),('↗','Live Trade',self.trade.show),('◷','Map Timer (show / hide)',self.toggle_map_timer),('¤','Currency Flipper',self.toggle_flipper),('$','Price Checker',self.toggle_price_checker),('⚙','Settings',self.settings),('—','Minimize',self.showMinimized),('×','Close',self.close)]:
    b=QToolButton();b.setText(symbol);b.setToolTip(tip);b.setFixedSize(26,26);b.setFont(QFont('Segoe UI Symbol',11));b.clicked.connect(fn);tools.addWidget(b);
    if tip=='Switch Notes / Twitch':
@@ -623,6 +624,7 @@ class Overlay(QWidget):
   trade_button=QPushButton("Install / Setup Chrome Trade Extension");trade_button.clicked.connect(self.install_trade_extension);l.addRow(trade_button)
   macros_button=QPushButton("Chat Macros: icons and keybinds");macros_button.clicked.connect(self.macros.configure);l.addRow(macros_button)
   price_button=QPushButton("Open Price Checker Settings");price_button.setAutoDefault(False);price_button.setEnabled(self.feature('price'));price_button.clicked.connect(lambda:(dlg.accept(),QTimer.singleShot(150,self.open_price_menu)));l.addRow(price_button)
+  whisper_button=QPushButton('Whisper Control & Sound');whisper_button.setAutoDefault(False);whisper_button.clicked.connect(self.whisper.settings);l.addRow(whisper_button)
   l.addRow(QLabel('Enable / Disable Features (applies immediately)'));feature_boxes={}
   for key,label in [('notes','Notes'),('twitch','Twitch player'),('campaign','Campaign Guide'),('macros','Chat Macros'),('trade','Live Trade'),('map','Map Timer'),('flipper','Currency Flipper'),('price','Price Checker')]:
    box=QPushButton();box.setCheckable(True);box.setChecked(self.feature(key));box.setText('Enabled' if box.isChecked() else 'Disabled');box.setAutoDefault(False);box.setDefault(False);box.toggled.connect(lambda checked,b=box,k=key:self.preview_feature(k,checked,b));l.addRow(label,box);feature_boxes[key]=box
@@ -634,7 +636,7 @@ class Overlay(QWidget):
   from PySide6.QtCore import QEvent
   if e.type()==QEvent.WindowStateChange and hasattr(self,'player') and self.isMinimized():self.stop_player()
   super().changeEvent(e)
- def closeEvent(self,e):self.save();self.bundled_price and self.bundled_price.stop();self.map_timer and self.map_timer.close();self.trade.alert.close();self.trade.close();self.macros.shutdown();self.stop_player();self.guide.pause_clock();self.guide.hide_guide();self.guide.log_timer.stop();self.guide.update_timer.stop();e.accept();QApplication.quit()
+ def closeEvent(self,e):self.save();self.whisper.shutdown();self.bundled_price and self.bundled_price.stop();self.map_timer and self.map_timer.close();self.trade.alert.close();self.trade.close();self.macros.shutdown();self.stop_player();self.guide.pause_clock();self.guide.hide_guide();self.guide.log_timer.stop();self.guide.update_timer.stop();e.accept();QApplication.quit()
 if sys.platform=='win32':
  import ctypes
  ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID('Yogiz.Poe2.Overlay')

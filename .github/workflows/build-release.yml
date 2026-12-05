@@ -81,9 +81,9 @@ jobs:
         if: env.SKIP_BUILD != 'true'
         shell: pwsh
         run: |
-          python -m unittest test_currency_engine
+          python -m unittest test_currency_engine test_whisper_control
           if ($LASTEXITCODE -ne 0) { throw 'Currency engine tests failed' }
-          python -m py_compile currency_engine.py currency_flipper.py overlay_v29.pyw campaign.py chat_macros.py log_discovery.py source_checks.py twitch_player_v11.pyw updater.py
+          python -m py_compile whisper_control.py currency_engine.py currency_flipper.py overlay_v29.pyw campaign.py chat_macros.py log_discovery.py source_checks.py twitch_player_v11.pyw updater.py
           if ($LASTEXITCODE -ne 0) { throw 'Python syntax validation failed' }
           python -m py_compile price-engine/patch_upstream.py
           if ($LASTEXITCODE -ne 0) { throw 'Price engine patch syntax failed' }
@@ -101,7 +101,7 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $pin = Get-Content -LiteralPath 'price-engine-pin.json' -Raw | ConvertFrom-Json
           $engineArchive = "price-engine-$($pin.tag)-$($pin.commit.Substring(0,8))-y3.zip"
-          $files = @('currency_engine.py','currency_flipper.py','campaign.json','campaign.py','chat_macros.py','install.ps1','log_discovery.py','overlay_v29.pyw','poe2.ico','source_checks.py','twitch_player_v11.pyw','ui.ps1','updater.py','README.txt','trade-extension','price-engine-pin.json',$engineArchive)
+          $files = @('currency_engine.py','currency_flipper.py','whisper_control.py','campaign.json','campaign.py','chat_macros.py','install.ps1','log_discovery.py','overlay_v29.pyw','poe2.ico','source_checks.py','twitch_player_v11.pyw','ui.ps1','updater.py','README.txt','trade-extension','price-engine-pin.json',$engineArchive)
           foreach ($file in $files) { if (!(Test-Path -LiteralPath $file)) { throw "Missing payload file: $file" } }
           Compress-Archive -Path $files -DestinationPath payload.zip -Force
           $env:GOOS = 'windows'
