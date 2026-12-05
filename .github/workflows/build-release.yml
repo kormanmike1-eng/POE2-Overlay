@@ -86,7 +86,7 @@ jobs:
           git add updater.py
           git diff --cached --quiet
           if ($LASTEXITCODE -ne 0) {
-            git commit -m "chore: set Yogiz version $env:RELEASE_TAG"
+            git commit -m "chore: set Yogiz POE2 Overlay version $env:RELEASE_TAG"
             if ($LASTEXITCODE -ne 0) { throw 'Version commit failed' }
             git push origin HEAD:main
             if ($LASTEXITCODE -ne 0) { throw 'Version push failed' }
@@ -94,6 +94,6 @@ jobs:
           $target = git rev-parse HEAD
           gh release view $env:RELEASE_TAG --repo $env:GITHUB_REPOSITORY *> $null
           if ($LASTEXITCODE -eq 0) { throw 'Release already exists; refusing to overwrite it' }
-          gh release create $env:RELEASE_TAG $env:RELEASE_EXE "$env:RELEASE_EXE.sha256" --target $target --title "Yogiz Poe2 Overlay $env:RELEASE_TAG" --generate-notes --repo $env:GITHUB_REPOSITORY
+          gh release create $env:RELEASE_TAG $env:RELEASE_EXE "$env:RELEASE_EXE.sha256" --target $target --title "Yogiz POE2 Overlay $env:RELEASE_TAG" --generate-notes --repo $env:GITHUB_REPOSITORY
           if ($LASTEXITCODE -ne 0) { throw 'Release publishing failed' }
           Write-Host "Published $env:RELEASE_TAG"
