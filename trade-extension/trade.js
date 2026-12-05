@@ -1,8 +1,8 @@
 (()=>{
  const seen=new Set(), fresh=new Map(), buttons=new Map();let initialized=false,busy=false,pending=false;
  function itemName(row){
- const nodes=row.querySelectorAll('.item-name,.itemName,.item-name-text,.itemHeader .name,.itemHeader .typeLine,.item-header .name,.item-header .type-line,.itemName .lc,.itemHeader .lc,.item-header .lc,.itemName .name,.itemName .typeLine,.item-popup .name,.item-popup .typeLine,.item-box .name,.item-box .typeLine,[data-item-name]');
- const names=[...nodes].map(n=>(n.getAttribute('data-item-name')||n.textContent).trim().replace(/\s+/g,' ')).filter(Boolean);return [...new Set(names)].filter(n=>!names.some(other=>other!==n&&other.includes(n))).join(' ').slice(0,160)||'Item name unavailable';
+ const nodes=row.querySelectorAll('.itemHeader,.item-header,.itemName,.item-name,.itemBoxContent .header,.item-box .header,.itemPopupContainer .header,.item-popup .header,.item-box .item-name,.item-box .itemName,.itemHeader .itemName,.itemHeader .typeLine,.item-name,.itemName,.item-name-text,.itemHeader .name,.itemHeader .typeLine,.item-header .name,.item-header .type-line,.itemName .lc,.itemHeader .lc,.item-header .lc,.itemName .name,.itemName .typeLine,.item-popup .name,.item-popup .typeLine,.item-box .name,.item-box .typeLine,[data-item-name]');
+ const names=[...nodes].map(n=>(n.getAttribute('data-item-name')||n.textContent).trim().replace(/\s+/g,' ')).filter(Boolean);return [...new Set(names)].filter(n=>!names.some(other=>other!==n&&other.includes(n))).join(' ').slice(0,160)||([...row.querySelectorAll('div,span')].find(n=>n.children.length===0&&n.textContent.trim()==='Item Level:')?.closest('.item-box')?.querySelector('.header')?.textContent.trim())||'Item name unavailable';
  }
  function scan(){
  const candidates=[...document.querySelectorAll('button,a,[role=button]')].filter(b=>!b.disabled&&/^(go to hideout|travel to hideout)$/i.test(b.textContent.trim()));
