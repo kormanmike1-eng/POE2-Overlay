@@ -77,11 +77,43 @@ class TradeResizeHandle(QLabel):
  def mouseReleaseEvent(self,event):self.start=None;event.accept()
 
 class TradeAlertsWindow(QWidget):
+ def game_screen(self):
+  if sys.platform!='win32':return None
+  import ctypes
+  from ctypes import wintypes
+  user=ctypes.windll.user32;matches=[]
+  @ctypes.WINFUNCTYPE(wintypes.BOOL,wintypes.HWND,wintypes.LPARAM)
+  def visit(hwnd,param):
+   if user.IsWindowVisible(hwnd) and not user.IsIconic(hwnd):
+    title=ctypes.create_unicode_buffer(512);user.GetWindowTextW(hwnd,title,512)
+    if title.value.strip().lower() in ('path of exile 2','path of exile'):
+     rect=wintypes.RECT()
+     if user.GetWindowRect(hwnd,ctypes.byref(rect)):matches.append((rect.left,rect.top,rect.right,rect.bottom))
+   return True
+  user.EnumWindows(visit,0)
+  if not matches:return None
+  # Match Windows monitor device name to Qt screen, avoiding DPI coordinate mismatches.
+  class MonitorInfo(ctypes.Structure):
+   _fields_=[('cbSize',wintypes.DWORD),('rcMonitor',wintypes.RECT),('rcWork',wintypes.RECT),('dwFlags',wintypes.DWORD),('szDevice',wintypes.WCHAR*32)]
+  rect=wintypes.RECT(*matches[0]);user.MonitorFromRect.argtypes=[ctypes.POINTER(wintypes.RECT),wintypes.DWORD];user.MonitorFromRect.restype=wintypes.HANDLE
+  monitor=user.MonitorFromRect(ctypes.byref(rect),2);info=MonitorInfo();info.cbSize=ctypes.sizeof(info)
+  user.GetMonitorInfoW.argtypes=[wintypes.HANDLE,ctypes.c_void_p]
+  if user.GetMonitorInfoW(monitor,ctypes.byref(info)):
+   return next((s for s in QApplication.screens() if s.name().lower()==info.szDevice.lower()),None)
+  return None
+ def anchor_to_game(self):
+  screen=self.game_screen()
+  if screen is None:return
+  area=screen.availableGeometry()
+  if getattr(self,'game_monitor',None)!=screen.name() or not area.contains(self.frameGeometry()):
+   self.move(max(area.left(),area.right()-self.width()-24),area.top()+80);self.game_monitor=screen.name()
+
  def resizeEvent(self,event):
   super().resizeEvent(event)
   if hasattr(self,'grip'):self.grip.move(self.width()-32,self.height()-32);self.grip.raise_()
  def showEvent(self,event):
   super().showEvent(event)
+  self.anchor_to_game()
   if hasattr(self,'grip'):self.grip.show();self.grip.move(self.width()-32,self.height()-32);self.grip.raise_()
 
 class TradeTitleBar(QWidget):
@@ -121,7 +153,7 @@ class TradeWindow(QWidget):
   self.alert=TradeAlertsWindow(None,Qt.Tool|Qt.WindowStaysOnTopHint|Qt.FramelessWindowHint);self.alert.setAttribute(Qt.WA_TranslucentBackground,True);self.alert.setWindowTitle('Yogiz POE2 Overlay | Trade Alerts');self.alert.setAttribute(Qt.WA_ShowWithoutActivating,True);self.alert.resize(300,340);self.alert.setMinimumSize(280,180);self.alert.setStyleSheet(self.styleSheet());alert_layout=QVBoxLayout(self.alert);alert_layout.addWidget(TradeTitleBar(self.alert,'Yogiz POE2 Overlay | Trade Alerts'))
   show_alert=QPushButton('Show trade alerts');show_alert.clicked.connect(self.alert.show);layout.addWidget(show_alert)
   scroll=QScrollArea();self.alert_scroll=scroll;scroll.setWidgetResizable(True);self.results=QWidget();self.rows=QVBoxLayout(self.results);self.alert_cards={};scroll.setWidget(self.results);alert_layout.addWidget(scroll,1);grip_line=QHBoxLayout();self.auto_size=QCheckBox('Auto size');self.auto_size.setChecked(False);grip_line.addWidget(self.auto_size);grip_line.addStretch();grip_line.addSpacing(36);self.alert.grip=TradeResizeHandle(self.alert,self.auto_size);self.alert.grip.setStyleSheet('QLabel {background:#555;color:white;border:1px solid white;font-size:22px;}');self.alert.grip.show();self.alert.grip.raise_();self.auto_size.toggled.connect(lambda enabled:self.fit_alert() if enabled else None);alert_layout.addLayout(grip_line)
-  self.refresh_choices();self.timer=QTimer(self);self.timer.timeout.connect(self.refresh);self.timer.start(100)
+  self.refresh_choices();self.timer=QTimer(self);self.timer.timeout.connect(self.refresh);self.timer.start(100);self.monitor_timer=QTimer(self);self.monitor_timer.timeout.connect(lambda:self.alert.anchor_to_game() if self.alert.isVisible() else None);self.monitor_timer.start(1000)
  def show_diagnostics(self):
   if not self.bridge:message='Local bridge failed to start (port 28743).'
   else:
