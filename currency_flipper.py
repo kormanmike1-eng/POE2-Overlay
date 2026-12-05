@@ -6,6 +6,25 @@ from currency_engine import BASE,name,graph,scan
 ROOT=Path(__file__).resolve().parent
 CACHE=ROOT/'currency_snapshot.json'
 SETTINGS=ROOT/'currency_settings.json'
+class ResizeArrow(QLabel):
+    def __init__(self, target):
+        super().__init__('↘',target)
+        self.target=target
+        self.setFixedSize(32,32)
+        self.setAlignment(Qt.AlignCenter)
+        self.setCursor(Qt.SizeFDiagCursor)
+        self.setToolTip('Drag to resize')
+        self.setStyleSheet('background:#333;color:white;font-size:22px;border:1px solid #888;border-radius:4px')
+    def mousePressEvent(self,event):
+        if event.button()==Qt.LeftButton:
+            self.origin=event.globalPosition().toPoint()
+            self.initial=self.target.size()
+            event.accept()
+    def mouseMoveEvent(self,event):
+        if event.buttons() & Qt.LeftButton and hasattr(self,'origin'):
+            delta=event.globalPosition().toPoint()-self.origin
+            self.target.resize(self.initial.width()+delta.x(),self.initial.height()+delta.y())
+            event.accept()
 class CurrencyFlipper(QWidget):
     loaded=Signal(object,str)
     def __init__(self,titlebar):
@@ -13,7 +32,7 @@ class CurrencyFlipper(QWidget):
         self.setAttribute(Qt.WA_TranslucentBackground)
         self.setWindowTitle('Yogiz POE2 Overlay | Currency Flipper')
         self.setStyleSheet('QWidget{color:white;background:transparent} QPushButton,QComboBox,QSpinBox,QTreeWidget{background:#252525;color:white} QHeaderView::section{background:#333;color:white}')
-        self.setFixedSize(1440,880);self.snapshot={};self.busy=False;self.last_request=0
+        self.setMinimumSize(480,300);self.resize(1440,880);self.snapshot={};self.busy=False;self.last_request=0
         try:self.settings=json.loads(SETTINGS.read_text())
         except Exception:self.settings={}
         l=QVBoxLayout(self);l.addWidget(titlebar(self,'Yogiz POE2 Overlay | Currency Flipper'))
@@ -30,6 +49,7 @@ class CurrencyFlipper(QWidget):
         self.rates=QLabel();self.rates.setWordWrap(True);l.addWidget(self.rates)
         self.tree=QTreeWidget();self.tree.setWordWrap(True);self.tree.setHeaderLabels(['Exact buy and sell quantities','ROI','Profit','Volume']);l.addWidget(self.tree)
         warning=QLabel('Historical aggregate ratios only. Directional quotes unavailable. Verify every trade at Ange. Other providers not connected.');warning.setWordWrap(True);l.addWidget(warning)
+        griprow=QHBoxLayout();griprow.addStretch();griprow.addWidget(ResizeArrow(self));l.addLayout(griprow)
         self.loaded.connect(self.accept_data);self.refresh.clicked.connect(self.fetch)
         for control in (self.league,self.currency,self.sort):control.currentIndexChanged.connect(self.calculate)
         for control in (self.minimum,):control.valueChanged.connect(self.calculate)
