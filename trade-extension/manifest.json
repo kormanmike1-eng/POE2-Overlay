@@ -1,0 +1,20 @@
+{
+  "manifest_version": 3,
+  "name": "Yogiz Live Trade",
+  "version": "1.0.0",
+  "description": "Compact live trade listing panel using the official POE2 trade page.",
+  "permissions": [
+    "storage"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "https://www.pathofexile.com/trade2/search/poe2/*"
+      ],
+      "js": [
+        "trade.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ]
+}
