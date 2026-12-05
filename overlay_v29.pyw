@@ -135,7 +135,7 @@ class TradeTitleBar(QWidget):
 class BundledPriceChecker(QWidget):
  def __init__(self,owner):
   super().__init__(None,Qt.Window|Qt.FramelessWindowHint|Qt.WindowStaysOnTopHint)
-  self.owner=owner;self.process=None;self.stopping=False;self.last_error='';self.resize(520,390)
+  self.owner=owner;self.process=None;self.stopping=False;self.last_error='';self.menu_request=None;self.menu_deadline=0;self.resize(520,440)
   self.setWindowTitle('Yogiz POE2 Overlay | Price Checker')
   self.setProperty('opaqueInteractive',True)
   self.setAttribute(Qt.WA_TranslucentBackground,False);self.setAttribute(Qt.WA_TransparentForMouseEvents,False);self.setAutoFillBackground(True)
@@ -147,6 +147,7 @@ class BundledPriceChecker(QWidget):
   self.status=QLabel();self.status.setWordWrap(True);layout.addWidget(self.status)
   self.launch_button=QPushButton('Start Price Checker');self.launch_button.clicked.connect(self.launch);layout.addWidget(self.launch_button)
   self.stop_button=QPushButton('Stop Price Checker');self.stop_button.clicked.connect(self.stop);layout.addWidget(self.stop_button)
+  self.menu_button=QPushButton('Open Price Checker Settings');self.menu_button.clicked.connect(self.open_menu);layout.addWidget(self.menu_button)
   self.auto_button=QPushButton();self.auto_button.setCheckable(True);self.auto_button.setChecked(bool(owner.s.get('bundled_price_autostart',True)));self.auto_button.toggled.connect(self.set_autostart);self.update_auto_label();layout.addWidget(self.auto_button)
   note=QLabel('Built-in pricing component based on Exiled Exchange 2 (MIT). Runtime: '+self.executable.parent.name+'. No separate installation required.');note.setWordWrap(True);layout.addWidget(note)
   self.timer=QTimer(self);self.timer.timeout.connect(self.refresh_status);self.timer.start(250);self.refresh_status()
@@ -172,13 +173,27 @@ class BundledPriceChecker(QWidget):
    pin=json.loads((path.parent/'price-engine-pin.json').read_text(encoding='utf-8-sig'))
    tag,commit=pin['tag'],pin['commit']
    if not re.fullmatch(r'v[0-9]+\.[0-9]+\.[0-9]+',tag) or not re.fullmatch(r'[a-f0-9]{40}',commit):raise ValueError('Invalid pricing manifest')
-   return path.parent/('price-engine-'+tag+'-'+commit[:8]+'-y1')/'Yogiz POE2 Overlay Price Checker.exe'
+   return path.parent/('price-engine-'+tag+'-'+commit[:8]+'-y2')/'Yogiz POE2 Overlay Price Checker.exe'
   except (OSError,ValueError,KeyError,TypeError):
-   return path.parent/'price-engine-v0.16.3-y1'/'Yogiz POE2 Overlay Price Checker.exe'
+   return path.parent/'price-engine-v0.16.3-y2'/'Yogiz POE2 Overlay Price Checker.exe'
  def running(self):
   return self.process is not None and self.process.poll() is None
  def refresh_status(self):
   running=self.running()
+  if self.menu_deadline:
+   import time
+   ack=self.menu_request.with_suffix('.ack') if self.menu_request else None
+   if ack and ack.is_file():
+    try:ack.unlink()
+    except OSError:pass
+    self.menu_deadline=0
+   elif not running or time.monotonic()>=self.menu_deadline:
+    self.cancel_menu()
+    self.last_error='Could not open pricing settings. Make sure POE2 is running in windowed or borderless mode, then try again.'
+    self.show();self.raise_();self.activateWindow()
+  if not running and self.menu_request:
+   shutil.rmtree(self.menu_request.parent,ignore_errors=True);self.menu_request=None
+  self.menu_button.setEnabled(not self.menu_deadline and not self.stopping and self.executable.is_file() and self.owner.feature('price'))
   if self.stopping and not running:self.stopping=False
   self.launch_button.setEnabled(not running and self.executable.is_file() and self.owner.feature('price'))
   self.stop_button.setEnabled(running and not self.stopping)
@@ -188,17 +203,42 @@ class BundledPriceChecker(QWidget):
   elif not self.executable.is_file():self.status.setText('Bundled pricing files are missing. Reinstall Yogiz POE2 Overlay.')
   else:self.status.setText('Price Checker stopped. Click Start to enable your shortcuts.')
  def launch(self):
-  import os
+  import os,tempfile
   if self.running() or not self.owner.feature('price'):return
   self.last_error=''
   if not self.executable.is_file():self.refresh_status();return
   try:
    data=path.parent/'price-engine-settings';data.mkdir(parents=True,exist_ok=True)
-   env=os.environ.copy();env.update(YOGIZ_PRICE_DATA=str(data),YOGIZ_PRICE_PARENT=str(os.getpid()))
+   if self.menu_request:shutil.rmtree(self.menu_request.parent,ignore_errors=True)
+   self.menu_request=Path(tempfile.mkdtemp(prefix='YogizPriceMenu-'))/'request'
+   env=os.environ.copy();env.update(YOGIZ_PRICE_DATA=str(data),YOGIZ_PRICE_PARENT=str(os.getpid()),YOGIZ_PRICE_MENU_REQUEST=str(self.menu_request))
    self.process=subprocess.Popen([str(self.executable),'--no-updates'],cwd=str(self.executable.parent),env=env)
   except OSError as exc:self.last_error='Could not start Price Checker: '+str(exc)
   self.refresh_status()
+ def cancel_menu(self):
+  self.menu_deadline=0
+  if self.menu_request:
+   for p in (self.menu_request,self.menu_request.with_suffix('.ack')):
+    try:p.unlink(missing_ok=True)
+    except OSError:pass
+ def open_menu(self):
+  import time
+  if not self.owner.feature('price') or self.stopping or self.menu_deadline:return
+  if not self.running():self.launch()
+  if not self.running() or not self.menu_request:
+   self.show();self.raise_();self.refresh_status();return
+  try:
+   self.cancel_menu()
+   self.last_error=''
+   self.menu_request.write_text('open',encoding='utf-8')
+   self.menu_deadline=time.monotonic()+15
+   self.hide()
+  except OSError as exc:
+   self.last_error='Could not request pricing settings: '+str(exc)
+   self.show();self.raise_()
+  self.refresh_status()
  def stop(self):
+  self.cancel_menu()
   self.last_error=''
   if self.running():
    self.stopping=True
@@ -475,6 +515,10 @@ class Overlay(QWidget):
   if not self.feature('price') or not self.s.get('bundled_price_autostart',True):return
   if self.bundled_price is None:self.bundled_price=BundledPriceChecker(self)
   self.bundled_price.launch()
+ def open_price_menu(self):
+  if not self.feature('price'):return
+  if self.bundled_price is None:self.bundled_price=BundledPriceChecker(self)
+  self.bundled_price.open_menu()
  def toggle_price_checker(self):
   if not self.feature('price'):return
   if self.bundled_price is None:self.bundled_price=BundledPriceChecker(self)
@@ -571,9 +615,11 @@ class Overlay(QWidget):
   imp=QPushButton("Import Notes");imp.clicked.connect(self.import_notes);l.addRow(imp)
   trade_button=QPushButton("Install / Setup Chrome Trade Extension");trade_button.clicked.connect(self.install_trade_extension);l.addRow(trade_button)
   macros_button=QPushButton("Chat Macros: icons and keybinds");macros_button.clicked.connect(self.macros.configure);l.addRow(macros_button)
+  price_button=QPushButton("Open Price Checker Settings");price_button.setAutoDefault(False);price_button.setEnabled(self.feature('price'));price_button.clicked.connect(lambda:(dlg.accept(),QTimer.singleShot(150,self.open_price_menu)));l.addRow(price_button)
   l.addRow(QLabel('Enable / Disable Features (applies immediately)'));feature_boxes={}
   for key,label in [('notes','Notes'),('twitch','Twitch player'),('campaign','Campaign Guide'),('macros','Chat Macros'),('trade','Live Trade'),('map','Map Timer'),('flipper','Currency Flipper'),('price','Price Checker')]:
    box=QPushButton();box.setCheckable(True);box.setChecked(self.feature(key));box.setText('Enabled' if box.isChecked() else 'Disabled');box.setAutoDefault(False);box.setDefault(False);box.toggled.connect(lambda checked,b=box,k=key:self.preview_feature(k,checked,b));l.addRow(label,box);feature_boxes[key]=box
+  feature_boxes['price'].toggled.connect(price_button.setEnabled)
   imp.setEnabled(self.feature('notes'));trade_button.setEnabled(self.feature('trade'));macros_button.setEnabled(self.feature('macros'))
   b=QDialogButtonBox(QDialogButtonBox.Ok|QDialogButtonBox.Cancel);b.accepted.connect(dlg.accept);b.rejected.connect(dlg.reject);l.addRow(b)
   if dlg.exec():self.s['features']={k:b.isChecked() for k,b in feature_boxes.items()};self.apply_features();self.s['font']=fields['font'].value();self.note.setFont(QFont('Segoe UI',self.s['font']));self.save()
