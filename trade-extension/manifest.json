@@ -1,11 +1,9 @@
 {
   "manifest_version": 3,
   "name": "Yogiz POE2 Overlay | Live Trade",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Compact live trade listing panel using the official POE2 trade page.",
-  "permissions": [
-    "storage"
-  ],
+  "permissions": [],
   "content_scripts": [
     {
       "matches": [
@@ -16,5 +14,11 @@
       ],
       "run_at": "document_idle"
     }
-  ]
+  ],
+  "host_permissions": [
+    "http://127.0.0.1:28743/*"
+  ],
+  "background": {
+    "service_worker": "bridge.js"
+  }
 }
