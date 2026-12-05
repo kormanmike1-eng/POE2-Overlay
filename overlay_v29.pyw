@@ -37,7 +37,7 @@ class TradeBridge(BaseHTTPRequestHandler):
   if self.path!='/sync' or not self.headers.get('Origin','').startswith('chrome-extension://'):self.send_error(403);return
   try:
    n=int(self.headers.get('Content-Length','0'))
-   if not 0<n<=100000:self.send_error(400);return
+   if not 0<n<=5000000:self.send_error(400);return
    d=json.loads(self.rfile.read(n));url=trade_url(d.get('url',''))
    with self.server.lock:
     self.server.last_contact=datetime.now().timestamp()
