@@ -15,7 +15,7 @@ import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
 from pathlib import Path
 from log_discovery import discover
-from source_checks import check_sources, patch_key
+from source_checks import check_sources, patch_key, discover_guy_guides, GUY_GUIDES
 from PySide6.QtGui import QFont, QColor, QFontMetrics
 from PySide6.QtCore import Qt, QTimer, QObject, Signal
 from PySide6.QtWidgets import (
@@ -645,7 +645,8 @@ class Guide(QWidget):
                         reports.append(name + ': ' + patch_label(guide))
                     except Exception as exc:
                         reports.append(name + ': unavailable (' + type(exc).__name__ + ')')
-                official = '\n'.join(reports) + '\n' + check_sources()
+                guy = discover_guy_guides()
+                official = '\n'.join(reports) + '\n' + check_sources() + '\n' + '\n'.join(f'GuyThatDies Act {act}: {url}' for act,url in sorted(guy.items()))
                 if not candidates: raise ValueError(official)
                 _, _, raw, guide = max(candidates, key=lambda c: (c[0], c[1]))
                 self.signals.finished.emit(raw, guide, official)
@@ -693,8 +694,16 @@ class Guide(QWidget):
     def open_sources(self):
         from PySide6.QtGui import QDesktopServices
         from PySide6.QtCore import QUrl
-        QDesktopServices.openUrl(QUrl('https://www.pathofexile.com/forum/view-forum/2212'))
-        QDesktopServices.openUrl(QUrl('https://poe2speedrun.malura.de/'))
+        dialog=QDialog(self);dialog.setWindowTitle('Yogiz POE2 Overlay | Campaign references')
+        layout=QVBoxLayout(dialog)
+        layout.addWidget(QLabel('Preferred reference: GuyThatDies / Mobalytics'))
+        links={1:GUY_GUIDES[0],2:GUY_GUIDES[1]}
+        for act,url in re.findall(r'GuyThatDies Act (\d+): (https://mobalytics\.gg/poe-2/guides/[^\s]+)',self.s.get('official_news','')):
+            links[int(act)]=url
+        for act,url in sorted(links.items()):
+            button=QPushButton(f'Act {act} | GuyThatDies');button.clicked.connect(lambda checked=False,u=url:QDesktopServices.openUrl(QUrl(u)));layout.addWidget(button)
+        button=QPushButton('Structured speedrun route source');button.clicked.connect(lambda:QDesktopServices.openUrl(QUrl('https://poe2speedrun.malura.de/')));layout.addWidget(button)
+        dialog.exec()
 
     def closeEvent(self, event):
         self.save(); self.hide(); event.ignore()
