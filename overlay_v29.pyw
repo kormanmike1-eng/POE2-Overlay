@@ -28,7 +28,9 @@ TRADE_RULES="""1. Install the Chrome extension from Settings. Enable Developer m
 def trade_url(value):
  p=urlparse(value.strip())
  if p.scheme!='https' or p.netloc!='www.pathofexile.com' or not p.path.startswith('/trade2/search/poe2/'):return ''
- return p.scheme+'://'+p.netloc+p.path.rstrip('/')
+ clean=p.path.rstrip('/')
+ if clean.endswith('/live'):clean=clean[:-5]
+ return p.scheme+'://'+p.netloc+clean
 class TradeBridge(BaseHTTPRequestHandler):
  def log_message(self,*args):pass
  def do_POST(self):
@@ -49,7 +51,7 @@ class TradeWindow(QWidget):
   super().__init__(None,Qt.Window|Qt.WindowStaysOnTopHint);self.parent_overlay=parent;self.setWindowTitle('Yogiz POE2 Overlay | Live Trade');self.resize(540,400)
   self.setStyleSheet('QWidget{background:#202020;color:white} QPushButton,QLineEdit,QComboBox{background:#383838;color:white;padding:5px} QComboBox QAbstractItemView{background:#303030;color:white}')
   self.file=path.parent/'trade_searches.json';self.searches=[];self.seen=set();self.last_view=None;self.bridge=None
-  try:self.searches=[u for u in json.loads(self.file.read_text()) if isinstance(u,str) and trade_url(u)==u]
+  try:self.searches=list(dict.fromkeys(trade_url(u) for u in json.loads(self.file.read_text()) if isinstance(u,str) and trade_url(u)))
   except Exception:pass
   try:
    self.bridge=ThreadingHTTPServer(('127.0.0.1',28743),TradeBridge);self.bridge.lock=threading.Lock();self.bridge.allowed=set(self.searches);self.bridge.data={};self.bridge.commands={};threading.Thread(target=self.bridge.serve_forever,daemon=True).start()
