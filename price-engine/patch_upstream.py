@@ -47,4 +47,47 @@ patch("renderer/src/web/Config.ts", 'libraryAlpha: config.enableAlphas && config
 patch("renderer/src/web/Config.ts", 'restoreClipboard: false,', 'restoreClipboard: true,')
 patch("renderer/src/web/Config.ts", 'hotkey: "F5",', 'hotkey: null,')
 patch("renderer/src/web/Config.ts", 'hotkey: "F9",', 'hotkey: null,')
+
+# The parent may request the existing overlay menu through a private, per-launch
+# local file. No new network endpoint and no simulated game keystrokes.
+patch("main/src/main.ts", 'import os from "node:os";',
+      'import os from "node:os";\nimport * as yogizFs from "node:fs";')
+patch("main/src/windowing/OverlayWindow.ts", '  private isOverlayKeyUsed = false;',
+      '  private isOverlayKeyUsed = false;\n  private yogizAttached = false;')
+patch("main/src/windowing/OverlayWindow.ts", '    if (hasAccess === false) {',
+      '    this.yogizAttached = hasAccess !== false;\n    if (hasAccess === false) {')
+patch("main/src/windowing/OverlayWindow.ts", '  toggleActiveState = () => {', '''  openFromYogiz = (): boolean => {
+    if (!this.yogizAttached || !this.window || this.window.isDestroyed() ||
+        this.window.webContents.isLoading() || !this.poeWindow.bounds ||
+        this.poeWindow.bounds.width <= 0 || this.poeWindow.bounds.height <= 0) {
+      return false;
+    }
+    this.isOverlayKeyUsed = true;
+    this.assertOverlayActive();
+    // The parent settings window may already have taken focus from the game.
+    // In that case setting isActive=false does not emit an active-change event.
+    this.handlePoeWindowActiveChange(false);
+    return true;
+  };
+
+  toggleActiveState = () => {''')
+patch("main/src/main.ts", '        tray.serverPort = port;', '''        tray.serverPort = port;
+        const menuRequest = process.env.YOGIZ_PRICE_MENU_REQUEST;
+        if (menuRequest) {
+          setInterval(() => {
+            try {
+              if (!yogizFs.existsSync(menuRequest)) return;
+              if (yogizFs.readFileSync(menuRequest, "utf8") !== "open") {
+                yogizFs.unlinkSync(menuRequest);
+                return;
+              }
+              if (!overlay.openFromYogiz()) return;
+              yogizFs.unlinkSync(menuRequest);
+              yogizFs.writeFileSync(menuRequest + ".ack", "accepted");
+            } catch (error) {
+              logger.write("error [Yogiz menu] " + String(error));
+            }
+          }, 200).unref();
+        }''')
+
 print("Pinned upstream adaptation complete.")
