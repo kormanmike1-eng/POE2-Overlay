@@ -120,7 +120,7 @@ class TradeWindow(QWidget):
   layout.addLayout(line);self.sound=QCheckBox('Sound alerts');layout.addWidget(self.sound);self.popup=QCheckBox('Show window on new listing');self.popup.setChecked(True);layout.addWidget(self.popup);self.setAttribute(Qt.WA_ShowWithoutActivating,True);self.status=QLabel();layout.addWidget(self.status);diag_button=QPushButton('Trade Diagnostics');diag_button.clicked.connect(self.show_diagnostics);layout.addWidget(diag_button)
   self.alert=TradeAlertsWindow(None,Qt.Tool|Qt.WindowStaysOnTopHint|Qt.FramelessWindowHint);self.alert.setAttribute(Qt.WA_TranslucentBackground,True);self.alert.setWindowTitle('Yogiz POE2 Overlay | Trade Alerts');self.alert.setAttribute(Qt.WA_ShowWithoutActivating,True);self.alert.resize(420,340);self.alert.setMinimumSize(280,180);self.alert.setStyleSheet(self.styleSheet());alert_layout=QVBoxLayout(self.alert);alert_layout.addWidget(TradeTitleBar(self.alert,'Yogiz POE2 Overlay | Trade Alerts'))
   show_alert=QPushButton('Show trade alerts');show_alert.clicked.connect(self.alert.show);layout.addWidget(show_alert)
-  scroll=QScrollArea();scroll.setWidgetResizable(True);self.results=QWidget();self.rows=QVBoxLayout(self.results);scroll.setWidget(self.results);alert_layout.addWidget(scroll,1);grip_line=QHBoxLayout();self.auto_size=QCheckBox('Auto size');self.auto_size.setChecked(False);grip_line.addWidget(self.auto_size);grip_line.addStretch();grip_line.addSpacing(36);self.alert.grip=TradeResizeHandle(self.alert,self.auto_size);self.alert.grip.setStyleSheet('QLabel {background:#555;color:white;border:1px solid white;font-size:22px;}');self.alert.grip.show();self.alert.grip.raise_();self.auto_size.toggled.connect(lambda enabled:self.fit_alert() if enabled else None);alert_layout.addLayout(grip_line)
+  scroll=QScrollArea();self.alert_scroll=scroll;scroll.setWidgetResizable(True);self.results=QWidget();self.rows=QVBoxLayout(self.results);scroll.setWidget(self.results);alert_layout.addWidget(scroll,1);grip_line=QHBoxLayout();self.auto_size=QCheckBox('Auto size');self.auto_size.setChecked(False);grip_line.addWidget(self.auto_size);grip_line.addStretch();grip_line.addSpacing(36);self.alert.grip=TradeResizeHandle(self.alert,self.auto_size);self.alert.grip.setStyleSheet('QLabel {background:#555;color:white;border:1px solid white;font-size:22px;}');self.alert.grip.show();self.alert.grip.raise_();self.auto_size.toggled.connect(lambda enabled:self.fit_alert() if enabled else None);alert_layout.addLayout(grip_line)
   self.refresh_choices();self.timer=QTimer(self);self.timer.timeout.connect(self.refresh);self.timer.start(100)
  def show_diagnostics(self):
   if not self.bridge:message='Local bridge failed to start (port 28743).'
@@ -181,22 +181,24 @@ class TradeWindow(QWidget):
   while self.rows.count():
    item=self.rows.takeAt(0)
    if item.widget():item.widget().hide();item.widget().setParent(None);item.widget().deleteLater()
-  for u,connected,items in sorted(view,key=lambda entry:max((item.get('time',0) for item in entry[2] if isinstance(item.get('time'),(int,float))),default=0),reverse=True):
-   title=QLabel(('Rate limited: ' if u in limited else 'Search ' if connected else 'Disconnected search ')+(self.names.get(u) or str(self.searches.index(u)+1)));self.rows.addWidget(title)
-   for item in items:
-    if not isinstance(item,dict) or not all(k in item for k in ('id','price','currency')):continue
-    key=(u,item['id'])
-    if key not in self.seen:
-     self.seen.add(key)
-     if self.sound.isChecked():QApplication.beep()
-     if self.popup.isChecked():
-      if self.alert.isMinimized():self.alert.setWindowState(self.alert.windowState() & ~Qt.WindowMinimized)
-      self.alert.show();self.alert.raise_()
-    name=QLabel(str((item.get('name') if item.get('name') not in (None,'','Item name unavailable','Unknown item') else self.names.get(u)) or 'Item name unavailable'));name.setTextFormat(Qt.PlainText);name.setWordWrap(True);self.rows.addWidget(name)
-    b=QPushButton(str(item['price'])+' '+str(item['currency'])+' | Go to Hideout');b.clicked.connect(lambda checked=False,u=u,i=item['id']:self.go(u,i));self.rows.addWidget(b)
+  newest=sorted(((u,item) for u,connected,items in view for item in items),key=lambda pair:pair[1].get('time',0) if isinstance(pair[1].get('time'),(int,float)) else 0,reverse=True)
+  new_arrival=False
+  for u,item in newest:
+   if not isinstance(item,dict) or not all(k in item for k in ('id','price','currency')):continue
+   key=(u,item['id'])
+   if key not in self.seen:
+    new_arrival=True;self.seen.add(key)
+    if self.sound.isChecked():QApplication.beep()
+    if self.popup.isChecked():
+     if self.alert.isMinimized():self.alert.setWindowState(self.alert.windowState() & ~Qt.WindowMinimized)
+     self.alert.show();self.alert.raise_()
+   title=QLabel('Search '+(self.names.get(u) or str(self.searches.index(u)+1)));title.setTextFormat(Qt.PlainText);self.rows.addWidget(title)
+   name=QLabel(str((item.get('name') if item.get('name') not in (None,'','Item name unavailable','Unknown item') else self.names.get(u)) or 'Item name unavailable'));name.setTextFormat(Qt.PlainText);name.setWordWrap(True);self.rows.addWidget(name)
+   b=QPushButton(str(item['price'])+' '+str(item['currency'])+' | Go to Hideout');b.clicked.connect(lambda checked=False,u=u,i=item['id']:self.go(u,i));self.rows.addWidget(b)
   if not any(items for _,_,items in view):self.rows.addWidget(QLabel('Waiting for new available listings…'))
   self.rows.addStretch()
   self.alert.grip.raise_()
+  if new_arrival:QTimer.singleShot(0,lambda:self.alert_scroll.verticalScrollBar().setValue(0))
   QTimer.singleShot(0,self.fit_alert)
  def fit_alert(self):
   if not self.auto_size.isChecked():return
