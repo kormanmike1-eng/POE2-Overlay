@@ -7,27 +7,28 @@
  }
  function scan(){
  if(location.pathname!==searchPath){searchPath=location.pathname;seen.clear();fresh.clear();buttons.clear();initialized=false;session=null;pending=true;}
- const blocked=/rate limit exceeded/i.test(document.body.innerText);if(blocked!==limited){limited=blocked;pending=true;if(limited)fresh.clear();}
+ const blocked=/rate limit exceeded/i.test(document.body.textContent);if(blocked!==limited){limited=blocked;pending=true;if(limited)fresh.clear();}
  const live=/\/live\/?$/.test(location.pathname);if(live!==wasLive){initialized=false;fresh.clear();pending=true;wasLive=live;}
  const candidates=[...document.querySelectorAll('button,a,[role=button]')].filter(b=>!b.disabled&&/^(go to hideout|travel to hideout)$/i.test(b.textContent.trim()));
  const current=new Set();
  for(const b of candidates){
  const row=b.closest('.resultset > .row,.resultset .result')||b.closest('[data-id],.resultset .row');if(!row)continue;
- const id=row.getAttribute('data-id')||(row.querySelector('[data-id]')?.getAttribute('data-id')||row.innerText.replace(/listed\s+(just now|\d+\s+\w+\s+ago)/gi,'').replace(/\s+/g,' ').slice(0,500));if(current.has(id))continue;current.add(id);buttons.set(id,b);
- const raw=row.querySelector('.price,.listing-price,[data-price],.price-label')?.textContent.trim()||row.innerText;
+ const id=row.getAttribute('data-id')||(row.querySelector('[data-id]')?.getAttribute('data-id')||row.textContent.replace(/listed\s+(just now|\d+\s+\w+\s+ago)/gi,'').replace(/\s+/g,' ').slice(0,500));if(current.has(id))continue;current.add(id);buttons.set(id,b);
+ const raw=row.querySelector('.price,.listing-price,[data-price],.price-label')?.textContent.trim()||row.textContent;
  const match=raw.match(/(?:Asking Price:\s*)?(\d+(?:\.\d+)?)\s*[×x]?\s*(Divine Orb|Exalted Orb|Chaos Orb|Mirror of Kalandra|Regal Orb|Orb of Alchemy|Orb of Annulment)/i);
  if(match){if(!limited&&live&&initialized&&!seen.has(id)){fresh.set(id,{id,name:itemName(row),price:Number(match[1]),currency:match[2],time:Date.now()});pending=true;}if(fresh.has(id)){const item=fresh.get(id),name=itemName(row);if(name!=='Item name unavailable'&&name!==item.name){item.name=name;pending=true;}}seen.add(id);}
  }
- for(const id of buttons.keys())if(!current.has(id)){buttons.delete(id);fresh.delete(id);}
+ for(const id of buttons.keys())if(!current.has(id)){buttons.delete(id);if(fresh.delete(id))pending=true;}
  initialized=live;
  while(fresh.size>100)fresh.delete(fresh.keys().next().value);
  }
- let queued=false;new MutationObserver(()=>{if(!queued){queued=true;queueMicrotask(()=>{queued=false;scan();if(pending)sync()})}}).observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['disabled']});
+ let queued=false;new MutationObserver(()=>{if(!queued){queued=true;queueMicrotask(()=>{queued=false;scan();if(pending)sync()})}}).observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['disabled','class','data-id','data-price','aria-disabled','title']});
  scan();
- async function sync(){if(busy)return;busy=true;pending=false;try{
+ async function sync(){if(busy){pending=true;return;}busy=true;pending=false;try{
  const reply=await chrome.runtime.sendMessage({type:'trade-sync',url:location.href,live:/\/live\/?$/.test(location.pathname),limited,session,source,items:[...fresh.values()].reverse().slice(0,100)});
  if(Number.isInteger(reply?.session)&&reply.session!==session){session=reply.session;seen.clear();fresh.clear();buttons.clear();initialized=false;scan();pending=true;return;}
  if(!limited&&reply?.command&&/\/live\/?$/.test(location.pathname)){scan();const b=buttons.get(reply.command);if(b?.isConnected&&!b.disabled)b.click();}
  }catch{}finally{busy=false;if(pending)queueMicrotask(sync)}}
+ document.addEventListener('visibilitychange',()=>{scan();sync()});window.addEventListener('focus',()=>{scan();sync()});
  setInterval(()=>{scan();sync()},500);sync();
 })();
