@@ -56,7 +56,7 @@ class TradeBridge(BaseHTTPRequestHandler):
      if datetime.now().timestamp()-pending[1]>10:self.server.commands.pop(url,None)
      elif any(isinstance(item,dict) and item.get('id')==pending[0] for item in d.get('items',[])):
       command=pending[0];self.server.commands.pop(url,None)
-   b=json.dumps({'command':command}).encode()
+   b=json.dumps({'command':command,'session':self.server.sessions.get(url,0)}).encode()
    self.send_response(200);self.send_header('Content-Type','application/json');self.end_headers();self.wfile.write(b)
   except Exception:
    with self.server.lock:self.server.last_error='Invalid bridge request or response'
@@ -98,7 +98,7 @@ class TradeWindow(QWidget):
     if u and u not in self.searches:self.searches.append(u);self.names[u]=entry.get('name','') if isinstance(entry,dict) else ''
   except Exception:pass
   try:
-   self.bridge=ThreadingHTTPServer(('127.0.0.1',28743),TradeBridge);self.bridge.lock=threading.Lock();self.bridge.allowed=set(self.searches);self.bridge.data={};self.bridge.limited=set();self.bridge.diagnostics={};self.bridge.last_contact=0;self.bridge.last_error='';self.bridge.commands={};threading.Thread(target=self.bridge.serve_forever,daemon=True).start()
+   self.bridge=ThreadingHTTPServer(('127.0.0.1',28743),TradeBridge);self.bridge.lock=threading.Lock();self.bridge.allowed=set(self.searches);self.bridge.data={};self.bridge.limited=set();self.bridge.diagnostics={};self.bridge.sessions={};self.bridge.last_contact=0;self.bridge.last_error='';self.bridge.commands={};threading.Thread(target=self.bridge.serve_forever,daemon=True).start()
   except OSError:pass
   layout=QVBoxLayout(self);layout.addWidget(TradeTitleBar(self,'Yogiz POE2 Overlay | Trade Settings'));self.name_input=QLineEdit();self.name_input.setPlaceholderText('Search name (optional)');layout.addWidget(self.name_input);line=QHBoxLayout();self.url=QLineEdit();self.url.setPlaceholderText('Paste official POE2 trade search URL');line.addWidget(self.url,1);add=QPushButton('Add');add.clicked.connect(self.add);line.addWidget(add);layout.addLayout(line)
   line=QHBoxLayout();self.choice=QComboBox();self.choice.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon);self.choice.setMinimumContentsLength(20);line.addWidget(self.choice,1)
@@ -130,12 +130,17 @@ class TradeWindow(QWidget):
  def add(self):
   u=trade_url(self.url.text())
   if not u:QMessageBox.warning(self,'Yogiz POE2 Overlay','Paste an official POE2 trade search URL.');return
-  if u not in self.searches:self.searches.append(u)
+  if u not in self.searches:self.reset_search(u);self.searches.append(u)
   if self.name_input.text().strip():self.names[u]=self.name_input.text().strip()
   self.save();self.choice.setCurrentIndex(self.choice.findData(u));self.url.clear();self.name_input.clear()
+ def reset_search(self,u):
+  self.seen={key for key in self.seen if key[0]!=u};self.last_view=None
+  if self.bridge:
+   with self.bridge.lock:
+    self.bridge.data.pop(u,None);self.bridge.commands.pop(u,None);self.bridge.diagnostics.pop(u,None);self.bridge.limited.discard(u);self.bridge.sessions[u]=self.bridge.sessions.get(u,0)+1
  def remove(self):
   u=self.choice.currentData()
-  if u in self.searches:self.searches.remove(u);self.save()
+  if u in self.searches:self.searches.remove(u);self.reset_search(u);self.save()
  def open_search(self):
   import webbrowser
   u=self.choice.currentData()
