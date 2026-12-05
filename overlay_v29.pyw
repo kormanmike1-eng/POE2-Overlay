@@ -3,7 +3,7 @@ from datetime import datetime
 from pathlib import Path
 from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
 from urllib.parse import urlparse,parse_qs
-from PySide6.QtCore import Qt,QUrl,QTimer
+from PySide6.QtCore import Qt,QUrl,QTimer,QObject,QEvent
 from PySide6.QtGui import QFont,QColor,QIcon,QPixmap
 from PySide6.QtWidgets import *
 from campaign import Guide
@@ -226,7 +226,14 @@ class Overlay(QWidget):
 if sys.platform=='win32':
  import ctypes
  ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID('Yogiz.Poe2.Overlay')
+class WindowTransparency(QObject):
+ def eventFilter(self,obj,event):
+  if event.type()==QEvent.Show and isinstance(obj,QWidget) and obj.isWindow():
+   obj.setWindowOpacity(0.85)
+  return False
+
 app=QApplication(sys.argv)
+transparency_filter=WindowTransparency(app);app.installEventFilter(transparency_filter)
 app.setFont(QFont("Segoe UI",8))
 # Use the original game icon extracted by the launcher, or a user supplied ICO.
 icon_path=path.parent/'poe2.ico'
