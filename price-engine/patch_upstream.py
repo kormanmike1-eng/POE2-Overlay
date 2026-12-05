@@ -48,46 +48,111 @@ patch("renderer/src/web/Config.ts", 'restoreClipboard: false,', 'restoreClipboar
 patch("renderer/src/web/Config.ts", 'hotkey: "F5",', 'hotkey: null,')
 patch("renderer/src/web/Config.ts", 'hotkey: "F9",', 'hotkey: null,')
 
-# The parent may request the existing overlay menu through a private, per-launch
-# local file. No new network endpoint and no simulated game keystrokes.
+# Open the existing settings renderer in a regular window instead of trying
+# to steal focus from the game. The same local server/config store is used.
+patch("main/src/main.ts", 'import { app, systemPreferences } from "electron";',
+      'import { app, systemPreferences, BrowserWindow } from "electron";')
 patch("main/src/main.ts", 'import os from "node:os";',
       'import os from "node:os";\nimport * as yogizFs from "node:fs";')
-patch("main/src/windowing/OverlayWindow.ts", '  private isOverlayKeyUsed = false;',
-      '  private isOverlayKeyUsed = false;\n  private yogizAttached = false;')
-patch("main/src/windowing/OverlayWindow.ts", '    if (hasAccess === false) {',
-      '    this.yogizAttached = hasAccess !== false;\n    if (hasAccess === false) {')
-patch("main/src/windowing/OverlayWindow.ts", '  toggleActiveState = () => {', '''  openFromYogiz = (): boolean => {
-    if (!this.yogizAttached || !this.window || this.window.isDestroyed() ||
-        this.window.webContents.isLoading() || !this.poeWindow.bounds ||
-        this.poeWindow.bounds.width <= 0 || this.poeWindow.bounds.height <= 0) {
-      return false;
-    }
-    this.isOverlayKeyUsed = true;
-    this.assertOverlayActive();
-    // The parent settings window may already have taken focus from the game.
-    // In that case setting isActive=false does not emit an active-change event.
-    this.handlePoeWindowActiveChange(false);
-    return true;
-  };
-
-  toggleActiveState = () => {''')
 patch("main/src/main.ts", '        tray.serverPort = port;', '''        tray.serverPort = port;
         const menuRequest = process.env.YOGIZ_PRICE_MENU_REQUEST;
+        let settingsWindow: BrowserWindow | undefined;
+        let openingSettings = false;
         if (menuRequest) {
-          setInterval(() => {
+          setInterval(async () => {
+            if (openingSettings || !yogizFs.existsSync(menuRequest)) return;
+            openingSettings = true;
             try {
-              if (!yogizFs.existsSync(menuRequest)) return;
               if (yogizFs.readFileSync(menuRequest, "utf8") !== "open") {
                 yogizFs.unlinkSync(menuRequest);
                 return;
               }
-              if (!overlay.openFromYogiz()) return;
+              if (settingsWindow && !settingsWindow.isDestroyed()) {
+                settingsWindow.close();
+              }
+              const win = new BrowserWindow({
+                title: "Yogiz POE2 Overlay | Price Checker Settings",
+                width: 1000,
+                height: 760,
+                minWidth: 720,
+                minHeight: 520,
+                show: false,
+                backgroundColor: "#202020",
+                webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false },
+              });
+              settingsWindow = win;
+              win.setMenu(null);
+              win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+              win.on("closed", () => {
+                if (settingsWindow === win) settingsWindow = undefined;
+              });
+              await win.loadURL("http://127.0.0.1:" + port + "/index.html#yogiz-settings");
+              if (!yogizFs.existsSync(menuRequest)) {
+                win.close();
+                return;
+              }
+              win.show();
+              win.focus();
               yogizFs.unlinkSync(menuRequest);
               yogizFs.writeFileSync(menuRequest + ".ack", "accepted");
             } catch (error) {
-              logger.write("error [Yogiz menu] " + String(error));
+              if (settingsWindow && !settingsWindow.isDestroyed()) settingsWindow.close();
+              logger.write("error [Yogiz settings] " + String(error));
+              try {
+                if (yogizFs.existsSync(menuRequest)) yogizFs.unlinkSync(menuRequest);
+                yogizFs.writeFileSync(menuRequest + ".ack", "error");
+              } catch {}
+            } finally {
+              openingSettings = false;
             }
           }, 200).unref();
         }''')
+# Browser-mode settings must not become the recipient of game item-copy events.
+patch("renderer/src/web/background/IPC.ts", 'new Sockette(\x60ws://\x24{window.location.host}/events\x60, {',
+      'new Sockette(\x60ws://\x24{window.location.host}/events\x24{window.location.hash === "#yogiz-settings" ? "?yogiz-settings=1" : ""}\x60, {')
+patch("renderer/src/web/background/IPC.ts", '    this.socket.send(JSON.stringify(event));',
+      '    if (window.location.hash === "#yogiz-settings" && event.name === "CLIENT->MAIN::used-recently") return;\n    this.socket.send(JSON.stringify(event));')
+patch("renderer/src/web/background/IPC.ts", '    return navigator.userAgent.includes("Electron");',
+      '    return window.location.hash !== "#yogiz-settings" && navigator.userAgent.includes("Electron");')
+patch("main/src/server.ts", '  if (req.url !== "/events") {',
+      '  if (req.url !== "/events" && req.url !== "/events?yogiz-settings=1") {')
+patch("main/src/server.ts", '  websocketServer.on("connection", (socket) => {\n    lastActiveClient = socket;',
+      '  websocketServer.on("connection", (socket, req) => {\n    const settingsOnly = req.url === "/events?yogiz-settings=1";\n    if (!settingsOnly) lastActiveClient = socket;')
+patch("main/src/server.ts", '      if (event.name === "CLIENT->MAIN::used-recently") {',
+      '      if (settingsOnly && event.name === "CLIENT->MAIN::used-recently") return;\n      if (event.name === "CLIENT->MAIN::used-recently") {')
+patch("main/src/server.ts", '      if (clients.size === 1) {',
+      '      if (settingsOnly) return;\n      if (clients.size === 1) {')
+patch("main/src/server.ts", '''    sendEventTo("last-active", {
+      name: "MAIN->CLIENT::log-entry",
+      payload: { message: logger.history },
+    });''', '''    socket.send(JSON.stringify({
+      name: "MAIN->CLIENT::log-entry",
+      payload: { message: logger.history },
+    }));''')
+# Open the actual settings widget once its child setup has completed.
+patch("renderer/src/web/overlay/OverlayWindow.vue", '    window.addEventListener("blur", () => {\n      nextTick(() => {',
+      '    window.addEventListener("blur", () => {\n      if (window.location.hash === "#yogiz-settings") return;\n      nextTick(() => {')
+patch("renderer/src/web/overlay/OverlayWindow.vue", '''        pushHostConfig();
+      });
+    });''', '''        if (window.location.hash === "#yogiz-settings") {
+          nextTick(() => {
+            const settings = widgets.value.find((w) => w.wmType === "settings");
+            if (settings) show(settings.wmId);
+          });
+        } else {
+          pushHostConfig();
+        }
+      });
+    });''')
+# The settings widget must be hidden before saveConfig, which refuses to save
+# while an exclusive widget is visible. Preserve the upstream host update.
+patch("renderer/src/web/settings/SettingsWindow.vue", '''        updateConfig(configClone.value!);
+        saveConfig();
+        pushHostConfig();
+
+        wm.hide(props.config.wmId);''', '''        updateConfig(configClone.value!);
+        wm.hide(props.config.wmId);
+        saveConfig();
+        pushHostConfig();''')
 
 print("Pinned upstream adaptation complete.")
