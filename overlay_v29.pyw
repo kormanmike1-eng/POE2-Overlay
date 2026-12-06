@@ -7,7 +7,7 @@ from PySide6.QtCore import Qt,QUrl,QTimer,QObject,QEvent
 from PySide6.QtGui import QFont,QColor,QIcon,QPixmap,QPainter,QPolygon,QPen
 from PySide6.QtCore import QPoint,QSize,Signal
 from PySide6.QtWidgets import *
-from campaign import Guide
+from log_discovery import discover
 from chat_macros import Bar
 from updater import Updater
 from whisper_control import create_control
@@ -565,59 +565,30 @@ class TwitchControls(QWidget):
  def shutdown(self):
   self.remember_position();self.timer.stop();self.opacity_save.stop();self.stop_player();self.hide()
 
-class CampaignWarnings(QLabel):
+class SharedGameLog(QObject):
+ # Shared Client.txt discovery for Map Timer and Whisper Control.
+ found=Signal(str)
  def __init__(self,owner):
-  super().__init__(None,Qt.Tool|Qt.FramelessWindowHint|Qt.WindowStaysOnTopHint|Qt.WindowTransparentForInput|Qt.WindowDoesNotAcceptFocus)
-  self.owner=owner;self.zone=None;self.elapsed=0;self.last_tick=time.monotonic();self.cooldowns={};self.visible_until=0;self.active_key=None;self.previous_done=set();self.portal=False
-  self.setAttribute(Qt.WA_TranslucentBackground);self.setAttribute(Qt.WA_ShowWithoutActivating);self.setAttribute(Qt.WA_TransparentForMouseEvents)
-  self.setAlignment(Qt.AlignCenter);self.setStyleSheet('QLabel{background:transparent;color:#FFD700;font-size:28px;font-weight:bold;}')
-  self.timer=QTimer(self);self.timer.timeout.connect(self.poll);self.timer.start(1000)
- def settings(self):
-  dlg=QDialog(self.owner);dlg.setWindowTitle('Warnings');layout=QVBoxLayout(dlg)
-  for key,label in [('portal','Smart Portal Advisor'),('time','Time Loss Detector')]:
-   box=QCheckBox(label);box.setChecked(self.owner.s.get('warning_'+key,True));layout.addWidget(box)
-   box.toggled.connect(lambda checked,k=key:self.set_enabled(k,checked))
-  layout.addWidget(QLabel('Warnings last 15 seconds and repeat every 3 minutes if still relevant.'))
-  close=QPushButton('Close');close.clicked.connect(dlg.accept);layout.addWidget(close);dlg.exec()
- def set_enabled(self,key,checked):
-  self.owner.s['warning_'+key]=checked;self.owner.save()
-  if not checked and self.active_key==key:self.hide();self.active_key=None
- def game_screen(self):
-  if sys.platform!='win32':return None
-  import ctypes
-  from ctypes import wintypes
-  u=ctypes.windll.user32;u.GetForegroundWindow.restype=wintypes.HWND
-  u.GetWindowTextW.argtypes=[wintypes.HWND,wintypes.LPWSTR,ctypes.c_int]
-  title=ctypes.create_unicode_buffer(512);u.GetWindowTextW(u.GetForegroundWindow(),title,512)
-  if title.value.strip().lower()!='path of exile 2':return None
-  return self.owner.trade.alert.game_screen()
- def poll(self):
-  from campaign import normalize_zone, english
-  now=time.monotonic();delta=min(2,max(0,now-self.last_tick));self.last_tick=now
-  guide=self.owner.guide
-  zone=normalize_zone(guide.last or '')
-  steps=[z for z in guide.current_steps() if normalize_zone(z['zone'])==zone]
-  valid=self.owner.feature('campaign') and guide.game_active and guide.log and guide.zone_confirmed and not getattr(guide,'endgame_area',False) and steps and not any('town' in z.get('tags',[]) for z in steps) and not any(t in zone.lower() for t in ('encampment','caravan','hideout','town'))
-  if not valid or zone!=self.zone:
-   self.zone=zone if valid else None;self.elapsed=0;self.cooldowns.clear();self.hide();self.active_key=None;self.portal=False;self.previous_done=set(guide.done)
-  if not valid:return
-  newly_done=guide.done-self.previous_done;self.previous_done=set(guide.done)
-  for step in steps:
-   if guide.step_key(step) not in newly_done:continue
-   notes=[english(step.get('hint',''))]+[english(n) for n in step.get('notes',[])]
-   if any(re.search(r'\bportal\b',n,re.I) and re.search(r'\b(town|caravan)\b',n,re.I) for n in notes):self.portal=True
-  screen=self.game_screen()
-  if screen is None:self.hide();self.active_key=None;return
-  self.elapsed+=delta
-  conditions={'portal':self.portal,'time':self.elapsed>=300}
-  if self.active_key and (now>=self.visible_until or not conditions[self.active_key] or not self.owner.s.get('warning_'+self.active_key,True)):
-   self.hide();self.active_key=None
-  if self.active_key:return
-  for key in ('portal','time'):
-   if not conditions[key] or not self.owner.s.get('warning_'+key,True) or now<self.cooldowns.get(key,0):continue
-   self.setText('PORTAL BACK TO TOWN' if key=='portal' else f'TIME LOSS: {int(self.elapsed//60)} MINUTES IN ZONE')
-   self.adjustSize();geometry=screen.availableGeometry();self.move(geometry.center().x()-self.width()//2,geometry.top()+45)
-   self.active_key=key;self.visible_until=now+15;self.cooldowns[key]=now+180;self.show();break
+  super().__init__(owner);self.owner=owner;self.log=None;self.busy=False
+  saved=owner.s.get('game_log','')
+  if saved and Path(saved).is_file():self.log=Path(saved)
+  self.found.connect(self.finish)
+  self.timer=QTimer(self);self.timer.timeout.connect(self.scan);self.timer.start(30000);self.scan()
+ def scan(self):
+  if self.busy or (self.log and self.log.is_file()):return
+  self.busy=True;saved=self.owner.s.get('game_log','')
+  def worker():
+   try:result=discover(saved)
+   except OSError:result=''
+   self.found.emit(result)
+  threading.Thread(target=worker,daemon=True).start()
+ def finish(self,result):
+  self.busy=False
+  if result and not (self.log and self.log.is_file()):self.log=Path(result)
+ def pick(self):
+  filename,_=QFileDialog.getOpenFileName(self.owner,'Select POE2 Client.txt','','Text files (*.txt);;All files (*)')
+  if filename:
+   self.log=Path(filename);self.owner.s['game_log']=filename;self.owner.save()
 
 class Overlay(QWidget):
  def __init__(self):
@@ -629,8 +600,8 @@ class Overlay(QWidget):
   except Exception as e: QMessageBox.warning(self,'Notes could not load',str(e));raise
   self.setStyleSheet('QToolButton,QPushButton {background:#252525;color:white;border:0;padding:5px;} QToolButton:hover,QPushButton:hover {background:#555;} QLabel {color:white;} QPlainTextEdit {background:transparent;color:white;border:0;} QMessageBox {background:#202020;color:white;}')
   layout=QHBoxLayout(self);layout.setContentsMargins(2,2,2,2);layout.setSpacing(4);tools=QVBoxLayout();tools.setSpacing(1);layout.addLayout(tools)
-  self.trade=TradeWindow(self);self.guide=Guide();self.warnings=CampaignWarnings(self);self.whisper=create_control(self,path.parent);self.twitch=TwitchControls(self);self.dps=create_checker(self,TradeTitleBar);self.map_timer=None;self.flipper=None;self.bundled_price=None;self.macros=Bar(self);self.buttons=[];self.updater=Updater(self);QTimer.singleShot(1800,self.updater.check)
-  for symbol,tip,fn in [('↑','Previous note',lambda:self.move_note(-1)),('↓','Next note',lambda:self.move_note(1)),('+','New note',lambda:self.edit(True)),('−','Delete note',self.delete),('✎','Edit note',lambda:self.edit(False)),('▣','Twitch player',self.twitch.toggle),('▤','Show / hide campaign (auto updates every 6h)',self.toggle_guide),('C','Chat macros: clickable icons and keybinds',self.macros.toggle_bar),('↗','Live Trade',self.trade.show),('◷','Map Timer (show / hide)',self.toggle_map_timer),('¤','Currency Flipper',self.toggle_flipper),('$','Price Checker',self.toggle_price_checker),('D','Weapon DPS Checker',self.dps.open),('⚙','Settings',self.settings),('—','Minimize',self.showMinimized),('×','Close',self.close)]:
+  self.trade=TradeWindow(self);self.guide=SharedGameLog(self);self.whisper=create_control(self,path.parent);self.twitch=TwitchControls(self);self.dps=create_checker(self,TradeTitleBar);self.map_timer=None;self.flipper=None;self.bundled_price=None;self.macros=Bar(self);self.buttons=[];self.updater=Updater(self);QTimer.singleShot(1800,self.updater.check)
+  for symbol,tip,fn in [('↑','Previous note',lambda:self.move_note(-1)),('↓','Next note',lambda:self.move_note(1)),('+','New note',lambda:self.edit(True)),('−','Delete note',self.delete),('✎','Edit note',lambda:self.edit(False)),('▣','Twitch player',self.twitch.toggle),('C','Chat macros: clickable icons and keybinds',self.macros.toggle_bar),('↗','Live Trade',self.trade.show),('◷','Map Timer (show / hide)',self.toggle_map_timer),('¤','Currency Flipper',self.toggle_flipper),('$','Price Checker',self.toggle_price_checker),('D','Weapon DPS Checker',self.dps.open),('⚙','Settings',self.settings),('—','Minimize',self.showMinimized),('×','Close',self.close)]:
    b=QToolButton();b.setText(symbol);b.setToolTip(tip);b.setFixedSize(26,26);b.setFont(QFont('Segoe UI Symbol',11));b.clicked.connect(fn);tools.addWidget(b);
    if tip=='Twitch player':
     pix=QPixmap(24,24);pix.fill(Qt.transparent);p=QPainter(pix);p.setRenderHint(QPainter.Antialiasing);p.setPen(Qt.NoPen);p.setBrush(QColor('#9146FF'));p.drawPolygon(QPolygon([QPoint(4,1),QPoint(23,1),QPoint(23,15),QPoint(17,21),QPoint(12,21),QPoint(8,24),QPoint(8,21),QPoint(1,21),QPoint(1,5)]));p.setBrush(QColor('white'));p.drawPolygon(QPolygon([QPoint(6,4),QPoint(20,4),QPoint(20,14),QPoint(16,18),QPoint(12,18),QPoint(9,21),QPoint(9,18),QPoint(6,18)]));p.setBrush(QColor('#9146FF'));p.drawRect(10,7,2,6);p.drawRect(15,7,2,6);p.end();b.setText('');b.setIcon(QIcon(pix));b.setIconSize(QSize(22,22))
@@ -643,7 +614,7 @@ class Overlay(QWidget):
   return self.s.get('features',{}).get(key,True)
  def apply_features(self):
   notes,twitch=self.feature('notes'),self.feature('twitch')
-  for i,key in enumerate(('notes','notes','notes','notes','notes','twitch','campaign','macros','trade','map','flipper','price','dps')):
+  for i,key in enumerate(('notes','notes','notes','notes','notes','twitch','macros','trade','map','flipper','price','dps')):
    self.buttons[i].setHidden(not self.feature(key))
   self.dps.set_enabled(self.feature('dps'))
   if not self.feature('price') and self.bundled_price:
@@ -653,11 +624,6 @@ class Overlay(QWidget):
   self.note.setVisible(notes)
   for b in self.buttons[:5]:b.setEnabled(notes)
   self.refresh()
-  if not self.feature('campaign'):
-   self.guide.hide_guide();self.guide.pause_clock()
-  self.guide.log_timer.start() if self.feature('campaign') or self.feature('map') else self.guide.log_timer.stop()
-  self.guide.update_timer.start() if self.feature('campaign') else self.guide.update_timer.stop()
-  self.guide.feature_enabled=self.feature('campaign')
   if not self.feature('macros'):self.macros.shutdown()
   else:
    self.macros.focus_timer.start();self.macros.hotkeys_active=False;self.macros.update_hotkeys()
@@ -713,9 +679,6 @@ class Overlay(QWidget):
    try:(path.parent/'map_timer_error.txt').write_text(details,encoding='utf-8')
    except OSError:pass
    dialog=QMessageBox(self);dialog.setWindowFlags(Qt.Dialog|Qt.FramelessWindowHint|Qt.WindowStaysOnTopHint);dialog.setAttribute(Qt.WA_TranslucentBackground);dialog.setStyleSheet('QMessageBox{background:transparent;color:white} QLabel{background:transparent;color:white} QPushButton{background:#383838;color:white}');dialog.setText(str(exc)+'\nDetails saved to map_timer_error.txt');dialog.layout().addWidget(TradeTitleBar(dialog,'Yogiz POE2 Overlay | Map Timer'),0,0,1,dialog.layout().columnCount());dialog.exec()
- def toggle_guide(self):
-  if self.guide.isVisible():self.guide.hide_guide()
-  else:self.guide.dismissed_zone=None;self.guide.show();self.guide.raise_()
  def drag_start(self,e): self.offset=e.globalPosition().toPoint()-self.pos()
  def drag_move(self,e):
   if e.buttons() & Qt.LeftButton:self.move(e.globalPosition().toPoint()-self.offset)
@@ -774,16 +737,15 @@ class Overlay(QWidget):
   price_button=QPushButton("Open Price Checker Settings");price_button.setAutoDefault(False);price_button.setEnabled(self.feature('price'));price_button.clicked.connect(lambda:(dlg.accept(),QTimer.singleShot(150,self.open_price_menu)));l.addRow(price_button)
   whisper_button=QPushButton('Whisper Control & Sound');whisper_button.setAutoDefault(False);whisper_button.clicked.connect(self.whisper.settings);l.addRow(whisper_button)
   dps_button=QPushButton('Weapon DPS Checker / Keybind');dps_button.setAutoDefault(False);dps_button.setEnabled(self.feature('dps'));dps_button.clicked.connect(lambda:(dlg.accept(),QTimer.singleShot(100,self.dps.open)));l.addRow(dps_button)
-  warning_button=QPushButton('Warnings');warning_button.clicked.connect(self.warnings.settings);l.addRow(warning_button)
   l.addRow(QLabel('Enable / Disable Features (applies immediately)'));feature_boxes={}
-  for key,label in [('notes','Notes'),('twitch','Twitch player'),('campaign','Campaign Guide'),('macros','Chat Macros'),('trade','Live Trade'),('map','Map Timer'),('flipper','Currency Flipper'),('price','Price Checker'),('dps','Weapon DPS Checker')]:
+  for key,label in [('notes','Notes'),('twitch','Twitch player'),('macros','Chat Macros'),('trade','Live Trade'),('map','Map Timer'),('flipper','Currency Flipper'),('price','Price Checker'),('dps','Weapon DPS Checker')]:
    box=QPushButton();box.setCheckable(True);box.setChecked(self.feature(key));box.setText('Enabled' if box.isChecked() else 'Disabled');box.setAutoDefault(False);box.setDefault(False);box.toggled.connect(lambda checked,b=box,k=key:self.preview_feature(k,checked,b));l.addRow(label,box);feature_boxes[key]=box
   feature_boxes['price'].toggled.connect(price_button.setEnabled)
   feature_boxes['dps'].toggled.connect(dps_button.setEnabled)
   imp.setEnabled(self.feature('notes'));trade_button.setEnabled(self.feature('trade'));macros_button.setEnabled(self.feature('macros'))
   b=QDialogButtonBox(QDialogButtonBox.Ok|QDialogButtonBox.Cancel);b.accepted.connect(dlg.accept);b.rejected.connect(dlg.reject);l.addRow(b)
   if dlg.exec():self.s['features']={k:b.isChecked() for k,b in feature_boxes.items()};self.apply_features();self.s['font']=fields['font'].value();self.note.setFont(QFont('Segoe UI',self.s['font']));self.save()
- def closeEvent(self,e):self.warnings.timer.stop();self.warnings.hide();self.dps.shutdown();self.twitch.shutdown();self.save();self.whisper.shutdown();self.bundled_price and self.bundled_price.stop();self.map_timer and self.map_timer.close();self.trade.alert.close();self.trade.close();self.macros.shutdown();self.guide.pause_clock();self.guide.hide_guide();self.guide.log_timer.stop();self.guide.update_timer.stop();e.accept();QApplication.quit()
+ def closeEvent(self,e):self.dps.shutdown();self.twitch.shutdown();self.save();self.whisper.shutdown();self.bundled_price and self.bundled_price.stop();self.map_timer and self.map_timer.close();self.trade.alert.close();self.trade.close();self.macros.shutdown();self.guide.timer.stop();e.accept();QApplication.quit()
 if sys.platform=='win32':
  import ctypes
  ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID('Yogiz.Poe2.Overlay')
