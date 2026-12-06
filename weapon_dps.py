@@ -128,7 +128,6 @@ def create_checker(owner, title_bar):
             note = QLabel('Raw weapon DPS = average damage × attacks per second. Excludes skill modifiers, critical strikes, reload downtime and character bonuses.')
             note.setWordWrap(True); layout.addWidget(note)
             row = QHBoxLayout()
-            fit = QPushButton('Fit to content'); fit.clicked.connect(self.fit_content); row.addWidget(fit)
             row.addStretch()
             grip = QSizeGrip(self); grip.setFixedSize(24, 24)
             grip.setStyleSheet('QSizeGrip{background:#555;border:1px solid #aaa;}')
@@ -157,6 +156,7 @@ def create_checker(owner, title_bar):
         def open(self):
             if not owner.feature('dps'): return
             self.show(); self.raise_(); self.activateWindow()
+            QTimer.singleShot(0, self.fit_content)
         def key_changed(self, key):
             self.key = key; self.phase = None; self.down = True
             owner.s['dps_hotkey'] = key; owner.save()
@@ -175,6 +175,7 @@ def create_checker(owner, title_bar):
             self.names.clear(); self.total.setText('Total weapon DPS: --'); self.table.setRowCount(0); self.details.clear()
         def show_result(self):
             self.show(); self.raise_()
+            QTimer.singleShot(0, self.fit_content)
         def moveEvent(self, event):
             super().moveEvent(event)
             if getattr(self, '_position_ready', False):
@@ -187,7 +188,7 @@ def create_checker(owner, title_bar):
             self.table.resizeRowsToContents()
             height = self.table.horizontalHeader().height() + sum(self.table.rowHeight(i) for i in range(self.table.rowCount())) + 8
             self.layout().activate()
-            target = max(self.minimumHeight(), self.height() - self.table.height() + height)
+            target = max(self.minimumHeight(), self.minimumSizeHint().height(), self.height() - self.table.height() + height)
             screen = self.screen()
             if screen:
                 target = min(target, max(self.minimumHeight(), screen.availableGeometry().bottom() - self.y() + 1))
