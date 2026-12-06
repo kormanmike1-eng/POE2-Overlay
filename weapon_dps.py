@@ -1,0 +1,227 @@
+"""Raw weapon tooltip DPS, without character or skill calculations."""
+import re
+from decimal import Decimal
+
+KEYS = [f'{mod}+{key}' for mod in ('Ctrl', 'Ctrl+Shift')
+        for key in list('ABEFGHIJKLMNOPQRSTUWYZ') + [f'F{i}' for i in range(1, 13)]]
+TYPES = ('Physical', 'Fire', 'Cold', 'Lightning', 'Chaos', 'Unspecified elemental')
+NUM = r'(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?'
+RANGE = re.compile(rf'({NUM})\s*[-–]\s*({NUM})(.*)', re.I)
+TAGS = re.compile(r'\s*\(([^()]*)\)')
+ANNOTATIONS = {'augmented', 'unaugmented', 'modified'}
+ELEMENTS = {'fire', 'cold', 'lightning'}
+
+def number(s):
+    return Decimal(s.replace(',', ''))
+
+def parse_weapon(raw):
+    if not isinstance(raw, str) or len(raw) > 50000:
+        raise ValueError('Copy a single weapon from POE2.')
+    blocks = re.split(r'(?m)^[ \t]*-{4,}[ \t]*$', raw.replace('\r', '').strip())
+    header = blocks[0].splitlines()
+    if len(header) < 3 or not header[0].startswith('Item Class: ') or not header[1].startswith('Rarity: '):
+        raise ValueError('No English POE2 weapon text found. Hover a weapon and try again.')
+    if header[1].split(':', 1)[1].strip() not in ('Normal', 'Magic', 'Rare', 'Unique'):
+        raise ValueError('Select an attack weapon.')
+    # Only read the printed weapon properties, never add affixes a second time.
+    properties = blocks[1].splitlines() if len(blocks) > 1 else []
+    ranges = {}
+    aps = crit = reload = None
+    for line in properties:
+        label, sep, value = line.partition(':')
+        if not sep: continue
+        label, value = label.strip(), value.strip()
+        if label in ('Attacks per Second', 'Critical Hit Chance', 'Reload Time'):
+            m = re.fullmatch(rf'({NUM})\s*%?(?:\s*\([^()]*\))*', value)
+            if not m: raise ValueError('Could not read ' + label + '.')
+            n = number(m[1])
+            if label == 'Attacks per Second': aps = n
+            elif label == 'Critical Hit Chance': crit = n
+            else: reload = n
+        elif label in ('Physical Damage', 'Elemental Damage', 'Fire Damage', 'Cold Damage', 'Lightning Damage', 'Chaos Damage'):
+            # Thousands separators have no following whitespace. Elemental
+            # components are separated by a comma followed by whitespace.
+            for component in re.split(r',\s+', value):
+                m = RANGE.fullmatch(component.strip())
+                if not m: raise ValueError('Could not read ' + label + '.')
+                low, high = number(m[1]), number(m[2])
+                tags = [t.casefold().strip() for t in TAGS.findall(m[3])]
+                if TAGS.sub('', m[3]).strip() or high < low:
+                    raise ValueError('Unrecognized damage range.')
+                kinds = [t for t in tags if t in ELEMENTS]
+                if label == 'Elemental Damage':
+                    if len(kinds) > 1: raise ValueError('Ambiguous elemental damage.')
+                    kind = kinds[0].title() if kinds else 'Unspecified elemental'
+                else:
+                    kind = label.removesuffix(' Damage')
+                    if kinds and kinds != [kind.casefold()]:
+                        raise ValueError('Conflicting damage type.')
+                if kind in ranges:
+                    raise ValueError('Duplicate damage type; cannot calculate reliably.')
+                ranges[kind] = (low, high)
+    if aps is None or aps <= 0 or not ranges:
+        raise ValueError('This item has no readable attack damage and attack speed. Spell DPS is not supported.')
+    if 'Unspecified elemental' in ranges and any(t in ranges for t in ('Fire', 'Cold', 'Lightning')):
+        raise ValueError('Ambiguous elemental damage totals.')
+    dps = {kind: (lo + hi) * aps / 2 for kind, (lo, hi) in ranges.items()}
+    elemental = sum((dps.get(k, Decimal(0)) for k in ('Fire', 'Cold', 'Lightning', 'Unspecified elemental')), Decimal(0))
+    return {'name': ' / '.join(header[2:]), 'class': header[0].split(':', 1)[1].strip(),
+            'aps': aps, 'crit': crit, 'reload': reload, 'ranges': ranges, 'dps': dps,
+            'elemental': elemental, 'total': sum(dps.values(), Decimal(0))}
+
+def create_checker(owner, title_bar):
+    import sys
+    import time
+    import ctypes
+    from ctypes import wintypes
+    from PySide6.QtCore import Qt, QTimer, QPoint
+    from PySide6.QtGui import QCursor
+    from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel,
+        QComboBox, QPushButton, QTableWidget, QTableWidgetItem, QHeaderView,
+        QApplication, QDialog, QDialogButtonBox, QPlainTextEdit, QSizeGrip)
+    from chat_macros import _send, _tap
+
+    class Checker(QWidget):
+        def __init__(self):
+            super().__init__(None, Qt.Window | Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint)
+            self.setWindowTitle('Yogiz POE2 Overlay | Weapon DPS Checker')
+            self.setProperty('opaqueInteractive', True)
+            self.setAttribute(Qt.WA_ShowWithoutActivating, True)
+            self.setStyleSheet('QWidget{background:#202020;color:white;} QPushButton,QComboBox,QPlainTextEdit{background:#383838;color:white;border:1px solid #666;padding:5px;} QTableWidget{background:#252525;color:white;gridline-color:#555;} QHeaderView::section{background:#383838;color:white;padding:5px;}')
+            self.resize(440, 420)
+            self.setMinimumSize(350, 320)
+            self.key = owner.s.get('dps_hotkey', owner.s.get('upgrade_hotkey', 'Ctrl+F'))
+            if self.key not in KEYS: self.key = 'Ctrl+F'
+            self.phase = None
+            self.down = False
+            self.deadline = 0
+            self.sequence = 0
+            self.game = 0
+            self.user = None
+            if sys.platform == 'win32':
+                self.user = ctypes.WinDLL('user32', use_last_error=True)
+                self.user.GetForegroundWindow.restype = wintypes.HWND
+                self.user.GetWindowTextW.argtypes = [wintypes.HWND, wintypes.LPWSTR, ctypes.c_int]
+                self.user.GetAsyncKeyState.argtypes = [ctypes.c_int]
+                self.user.GetAsyncKeyState.restype = ctypes.c_short
+                self.user.GetClipboardSequenceNumber.restype = wintypes.DWORD
+            layout = QVBoxLayout(self)
+            layout.addWidget(title_bar(self, 'Yogiz POE2 Overlay | Weapon DPS Checker'))
+            row = QHBoxLayout()
+            self.bind = QComboBox(); self.bind.addItems(KEYS); self.bind.setCurrentText(self.key)
+            row.addWidget(QLabel('Keybind')); row.addWidget(self.bind, 1)
+            paste = QPushButton('Paste weapon'); paste.clicked.connect(self.paste); row.addWidget(paste)
+            layout.addLayout(row)
+            self.status = QLabel('Hover a weapon in POE2 and press ' + self.key + '.'); self.status.setWordWrap(True); self.status.setTextFormat(Qt.PlainText); layout.addWidget(self.status)
+            self.names = QLabel(); self.names.setWordWrap(True); self.names.setTextFormat(Qt.PlainText); layout.addWidget(self.names)
+            self.total = QLabel('Total weapon DPS: --'); self.total.setStyleSheet('font-size:22px;font-weight:bold;color:#83d6a0;'); layout.addWidget(self.total)
+            self.table = QTableWidget(0, 3)
+            self.table.setHorizontalHeaderLabels(['Damage type', 'Damage range', 'DPS'])
+            self.table.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
+            self.table.setEditTriggers(QTableWidget.NoEditTriggers)
+            self.table.verticalHeader().hide()
+            layout.addWidget(self.table, 1)
+            self.details = QLabel(); self.details.setWordWrap(True); self.details.setTextFormat(Qt.PlainText); layout.addWidget(self.details)
+            note = QLabel('Raw weapon DPS = average damage × attacks per second. Excludes skill modifiers, critical strikes, reload downtime and character bonuses.')
+            note.setWordWrap(True); layout.addWidget(note)
+            row = QHBoxLayout(); row.addStretch(); row.addWidget(QSizeGrip(self)); layout.addLayout(row)
+            self.bind.currentTextChanged.connect(self.key_changed)
+            self.timer = QTimer(self); self.timer.setInterval(25); self.timer.timeout.connect(self.poll)
+        def set_enabled(self, enabled):
+            if enabled:
+                if not self.timer.isActive(): self.down = True; self.timer.start()
+            else:
+                self.timer.stop(); self.phase = None; self.down = False; self.hide()
+        def open(self):
+            if not owner.feature('dps'): return
+            self.show(); self.raise_(); self.activateWindow()
+        def key_changed(self, key):
+            self.key = key; self.phase = None; self.down = True
+            owner.s['dps_hotkey'] = key; owner.save()
+            self.status.setText('Shortcut saved: ' + key + '. Choose another if it conflicts with the game or Price Checker.')
+        def paste(self):
+            dlg = QDialog(self); dlg.setProperty('opaqueInteractive', True)
+            dlg.setWindowTitle('Yogiz POE2 Overlay | Paste weapon'); dlg.resize(520, 360)
+            layout = QVBoxLayout(dlg); layout.addWidget(QLabel('Copy a weapon in POE2 with Ctrl+C, then paste its text below.'))
+            edit = QPlainTextEdit(); layout.addWidget(edit)
+            buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
+            buttons.accepted.connect(dlg.accept); buttons.rejected.connect(dlg.reject); layout.addWidget(buttons)
+            if dlg.exec(): self.accept_item(edit.toPlainText())
+        def clear_result(self):
+            self.names.clear(); self.total.setText('Total weapon DPS: --'); self.table.setRowCount(0); self.details.clear()
+        def show_result(self):
+            if not self.isVisible():
+                cursor = QCursor.pos()
+                screen = QApplication.screenAt(cursor) or QApplication.primaryScreen()
+                if screen:
+                    bounds = screen.availableGeometry()
+                    x = cursor.x() + 24
+                    if x + self.width() > bounds.right(): x = cursor.x() - self.width() - 24
+                    x = max(bounds.left(), min(x, bounds.right() - self.width() + 1))
+                    y = max(bounds.top(), min(cursor.y(), bounds.bottom() - self.height() + 1))
+                    self.move(QPoint(x, y))
+            self.show(); self.raise_()
+        def accept_item(self, raw):
+            self.clear_result()
+            try:
+                item = parse_weapon(raw)
+                self.names.setText(item['name'])
+                self.total.setText(f"Total weapon DPS: {item['total']:,.1f}")
+                rows = []
+                for kind in TYPES:
+                    if kind in item['ranges']:
+                        lo, hi = item['ranges'][kind]
+                        rows.append((kind, f'{lo:,f} - {hi:,f}', f"{item['dps'][kind]:,.1f}"))
+                if item['elemental']:
+                    rows.append(('Elemental total', '', f"{item['elemental']:,.1f}"))
+                self.table.setRowCount(len(rows))
+                for i, row in enumerate(rows):
+                    for j, value in enumerate(row): self.table.setItem(i, j, QTableWidgetItem(value))
+                details = f"Attacks/sec: {item['aps']:f}"
+                if item['crit'] is not None: details += f" | Crit: {item['crit']:f}%"
+                if item['reload'] is not None: details += f" | Reload: {item['reload']:f}s (not included)"
+                self.details.setText(details)
+                self.status.setText('Hover another weapon and press ' + self.key + '.')
+            except ValueError as exc:
+                self.status.setText(str(exc))
+            self.show_result()
+        def foreground_game(self):
+            hwnd = self.user.GetForegroundWindow()
+            title = ctypes.create_unicode_buffer(256)
+            self.user.GetWindowTextW(hwnd, title, len(title))
+            return hwnd if title.value.strip().casefold() == 'path of exile 2' else 0
+        def pressed(self, vk):
+            return bool(self.user.GetAsyncKeyState(vk) & 0x8000)
+        def poll(self):
+            if not self.user: return
+            now = time.monotonic()
+            bits = self.key.split('+'); key = bits[-1]
+            vk = 0x6f + int(key[1:]) if key.startswith('F') and len(key)>1 else ord(key)
+            mods = {'Ctrl': 0x11, 'Shift': 0x10, 'Alt': 0x12}
+            down = self.pressed(vk) and all(self.pressed(v) == (m in bits[:-1]) for m,v in mods.items())
+            rising = down and not self.down; self.down = down
+            hwnd = self.foreground_game()
+            if self.phase and (now > self.deadline or hwnd != self.game):
+                self.phase = None
+                self.clear_result(); self.status.setText('Capture cancelled or timed out. Hover a weapon and try again, or use Paste weapon.'); self.show_result()
+                return
+            if self.phase == 'release':
+                if self.pressed(vk) or any(self.pressed(v) for v in mods.values()): return
+                self.sequence = self.user.GetClipboardSequenceNumber()
+                try:
+                    _send(vk=0x11)
+                    try: _tap(0x43)
+                    finally: _send(vk=0x11, flags=2)
+                except OSError as exc:
+                    self.phase = None; self.clear_result(); self.status.setText(str(exc)); self.show_result(); return
+                self.phase = 'clipboard'; self.deadline = now + 1.5
+            elif self.phase == 'clipboard':
+                if self.user.GetClipboardSequenceNumber() != self.sequence:
+                    self.phase = None
+                    self.accept_item(QApplication.clipboard().text())
+            elif rising and hwnd:
+                self.game = hwnd; self.phase = 'release'; self.deadline = now + 2.5
+        def shutdown(self):
+            self.timer.stop(); self.phase = None; self.hide()
+
+    return Checker()
