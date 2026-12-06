@@ -71,8 +71,37 @@ def parse_weapon(raw, exclude_runes=False):
             'elemental': elemental, 'total': sum(dps.values(), Decimal(0))}
 
 def without_runes(blocks, ranges, aps):
-    """Reverse identifiable additive local percentage modifiers; fail closed."""
-    pattern = re.compile(r'^(\d+(?:\.\d+)?)(?:\([^)]*\))?% increased (Physical Damage|Attack Speed)
+    """Estimate weapon properties without supported local rune bonuses."""
+    pattern = re.compile(r'(\d+(?:\.\d+)?)(?:\([^)]*\))?% increased (Physical Damage|Attack Speed)', re.I)
+    totals = {'physical damage': Decimal(0), 'attack speed': Decimal(0)}
+    runes = dict(totals)
+    lines = [line.strip() for block in blocks[2:] for line in block.splitlines()]
+    if not any(line.lower().endswith('(rune)') for line in lines):
+        return ranges, aps
+    for line in lines:
+        is_rune = line.lower().endswith('(rune)')
+        clean = re.sub(r'\s*\(rune\)$', '', line, flags=re.I)
+        match = pattern.fullmatch(clean)
+        if match:
+            key = match[2].lower()
+            totals[key] += number(match[1])
+            if is_rune:
+                runes[key] += number(match[1])
+        elif is_rune:
+            raise ValueError('Rune exclusion unavailable for this rune modifier.')
+        elif not line.startswith('{') and re.search(r'%.*(?:physical damage|attack speed)', line, re.I):
+            raise ValueError('Rune exclusion unavailable for ambiguous percentage modifiers.')
+    def factor(key):
+        return (100 + totals[key] - runes[key]) / (100 + totals[key])
+    adjusted = dict(ranges)
+    if runes['physical damage'] and 'Physical' in adjusted:
+        adjusted['Physical'] = tuple((v * factor('physical damage')).quantize(Decimal('0.01')) for v in adjusted['Physical'])
+    if runes['attack speed']:
+        aps = (aps * factor('attack speed')).quantize(Decimal('0.0001'))
+    return adjusted, aps
+
+
+def create_checker(owner, title_bar):
     import sys
     import time
     import ctypes
