@@ -804,5 +804,42 @@ def sync_game_topmost():
   hwnd=int(widget.winId());desired=game or own or companion
   if getattr(widget,'_game_topmost',None)!=desired:
    if u.SetWindowPos(hwnd,-1 if desired else -2,0,0,0,0,0x0013):widget._game_topmost=desired
+# Hide visible overlay windows when the game exits; restore only those windows.
+class GameVisibility(QObject):
+ checked=Signal(object)
+ def __init__(self):
+  super().__init__(app);self.running=None;self.busy=False;self.hidden=[]
+  self.checked.connect(self.apply)
+  self.timer=QTimer(self);self.timer.timeout.connect(self.check);self.timer.start(3000);self.check()
+ def check(self):
+  if self.busy or sys.platform!='win32':return
+  self.busy=True
+  def worker():
+   import subprocess
+   result=None
+   try:
+    output=subprocess.check_output(['tasklist','/FO','CSV','/NH'],creationflags=0x08000000,timeout=8,text=True,errors='replace')
+    import csv
+    result=any(row and row[0].lower().startswith('pathofexile') and row[0].lower().endswith('.exe') for row in csv.reader(output.splitlines()))
+   except (OSError,subprocess.SubprocessError):pass
+   self.checked.emit(result)
+  threading.Thread(target=worker,daemon=True).start()
+ def apply(self,running):
+  self.busy=False
+  if running is None:return
+  if not running:
+   for widget in app.topLevelWidgets():
+    if widget.isVisible() and not widget.isMinimized() and not isinstance(widget,QDialog) and widget.windowType() not in (Qt.Popup,Qt.ToolTip):
+     if widget not in self.hidden:self.hidden.append(widget)
+     widget.hide()
+  elif self.running is not True:
+   hidden,self.hidden=self.hidden,[]
+   for widget in hidden:
+    try:
+     widget.setAttribute(Qt.WA_ShowWithoutActivating,True);widget.show()
+    except RuntimeError:pass
+  self.running=running
+app.setQuitOnLastWindowClosed(False)
+game_visibility=GameVisibility()
 focus_timer=QTimer(app);focus_timer.timeout.connect(sync_game_topmost);focus_timer.start(150);sync_game_topmost()
 sys.exit(app.exec())
