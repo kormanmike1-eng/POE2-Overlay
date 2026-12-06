@@ -456,16 +456,23 @@ class MapTimer(QWidget):
 class TwitchControls(QWidget):
  def __init__(self,owner):
   super().__init__(None,Qt.Window|Qt.FramelessWindowHint|Qt.WindowStaysOnTopHint)
-  self.owner=owner;self.player=None
+  self.owner=owner;self.player=None;self.applied_opacity=None
   self.setWindowTitle('Yogiz POE2 Overlay | Twitch Controls')
   self.setAttribute(Qt.WA_TranslucentBackground,True)
   self.setStyleSheet('QWidget {color:white;} QLabel {background:transparent;color:white;} QLineEdit {background:#303030;color:white;border:1px solid #666;padding:6px;} QPushButton {background:#383838;color:white;border:1px solid #555;padding:6px;} QPushButton:hover {background:#505050;} QPushButton:disabled {color:#888;}')
   layout=QVBoxLayout(self);layout.addWidget(TradeTitleBar(self,'Yogiz POE2 Overlay | Twitch'))
   self.channel=QLineEdit(str(owner.s.get('channel','')));self.channel.setPlaceholderText('Twitch channel or URL');layout.addWidget(self.channel)
   row=QHBoxLayout();watch=QPushButton('Watch');watch.clicked.connect(self.watch);row.addWidget(watch);self.stop_button=QPushButton('Stop Player');self.stop_button.clicked.connect(self.stop_player);row.addWidget(self.stop_button);layout.addLayout(row)
+  try:opacity=max(10,min(100,int(owner.s.get('twitch_opacity',100))))
+  except (TypeError,ValueError):opacity=100
+  row=QHBoxLayout();row.addWidget(QLabel('Twitch Opacity'))
+  self.opacity=QSlider(Qt.Horizontal);self.opacity.setRange(10,100);self.opacity.setValue(opacity);self.opacity.setToolTip('100% is fully visible. Lower values make the player more transparent.');row.addWidget(self.opacity,1)
+  self.opacity_label=QLabel(str(opacity)+'%');self.opacity_label.setMinimumWidth(36);row.addWidget(self.opacity_label);layout.addLayout(row)
+  self.opacity.valueChanged.connect(self.change_opacity)
+  self.opacity_save=QTimer(self);self.opacity_save.setSingleShot(True);self.opacity_save.setInterval(400);self.opacity_save.timeout.connect(owner.save)
   self.status=QLabel('Choose a channel and click Watch. Notes remain available.');self.status.setWordWrap(True);layout.addWidget(self.status)
   self.channel.returnPressed.connect(self.watch)
-  self.resize(390,150)
+  self.resize(390,190)
   self.stop_button.setEnabled(False)
   self.timer=QTimer(self);self.timer.timeout.connect(self.check_player);self.timer.start(500)
  def toggle(self):
@@ -510,19 +517,52 @@ class TwitchControls(QWidget):
    self.stop_button.setEnabled(True)
   except OSError as exc:
    self.status.setText('Could not open Twitch player: '+str(exc))
+ def change_opacity(self,value):
+  self.opacity_label.setText(str(value)+'%')
+  self.owner.s['twitch_opacity']=value
+  self.applied_opacity=None
+  self.apply_player_opacity()
+  self.opacity_save.start()
+ def apply_player_opacity(self):
+  if sys.platform!='win32' or self.player is None or self.player.poll() is not None:return
+  import ctypes
+  from ctypes import wintypes
+  user=ctypes.WinDLL('user32',use_last_error=True)
+  user.FindWindowW.argtypes=[wintypes.LPCWSTR,wintypes.LPCWSTR];user.FindWindowW.restype=wintypes.HWND
+  user.GetWindowThreadProcessId.argtypes=[wintypes.HWND,ctypes.POINTER(wintypes.DWORD)];user.GetWindowThreadProcessId.restype=wintypes.DWORD
+  hwnd=user.FindWindowW(None,'Yogiz POE2 Overlay | Twitch')
+  if not hwnd:return
+  pid=wintypes.DWORD();user.GetWindowThreadProcessId(hwnd,ctypes.byref(pid))
+  if pid.value!=self.player.pid:return
+  value=self.opacity.value()
+  user.GetWindowLongW.argtypes=[wintypes.HWND,ctypes.c_int];user.GetWindowLongW.restype=ctypes.c_long
+  user.SetWindowLongW.argtypes=[wintypes.HWND,ctypes.c_int,ctypes.c_long];user.SetWindowLongW.restype=ctypes.c_long
+  user.SetLayeredWindowAttributes.argtypes=[wintypes.HWND,wintypes.DWORD,ctypes.c_ubyte,wintypes.DWORD];user.SetLayeredWindowAttributes.restype=wintypes.BOOL
+  style=user.GetWindowLongW(hwnd,-20)
+  layered=bool(style & 0x80000)
+  if value==100 and not layered:
+   self.applied_opacity=(hwnd,value);return
+  if layered and self.applied_opacity==(hwnd,value):return
+  if not layered:
+   ctypes.set_last_error(0)
+   previous=user.SetWindowLongW(hwnd,-20,style|0x80000)
+   if not previous and ctypes.get_last_error():return
+  if user.SetLayeredWindowAttributes(hwnd,0,round(255*value/100),2):
+   self.applied_opacity=(hwnd,value)
  def check_player(self):
   if self.player is not None and self.player.poll() is not None:
    code=self.player.returncode;self.player=None;self.stop_button.setEnabled(False)
    self.status.setText('Player closed. Click Watch to reopen.' if code==0 else 'Player exited with an error. Check twitch_error.txt or click Watch to retry.')
+  else:self.apply_player_opacity()
  def stop_player(self):
   if self.player is not None:
    try:
     if self.player.poll() is None:self.player.terminate()
    except OSError:pass
    self.player=None
-  self.stop_button.setEnabled(False);self.status.setText('Player stopped. Click Watch to reopen.')
+  self.applied_opacity=None;self.stop_button.setEnabled(False);self.status.setText('Player stopped. Click Watch to reopen.')
  def shutdown(self):
-  self.remember_position();self.timer.stop();self.stop_player();self.hide()
+  self.remember_position();self.timer.stop();self.opacity_save.stop();self.stop_player();self.hide()
 
 class Overlay(QWidget):
  def __init__(self):
