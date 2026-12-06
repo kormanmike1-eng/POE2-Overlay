@@ -109,7 +109,7 @@ def create_checker(owner, title_bar):
     from PySide6.QtCore import Qt, QTimer, QPoint
     from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel,
         QComboBox, QPushButton, QTableWidget, QTableWidgetItem, QHeaderView,
-        QApplication, QDialog, QDialogButtonBox, QPlainTextEdit, QSizeGrip, QCheckBox)
+        QApplication, QDialog, QDialogButtonBox, QPlainTextEdit, QSizeGrip)
     from chat_macros import _send, _tap
 
     class Checker(QWidget):
@@ -145,13 +145,18 @@ def create_checker(owner, title_bar):
             paste = QPushButton('Paste weapon'); paste.clicked.connect(self.paste); row.addWidget(paste)
             layout.addLayout(row)
             self.last_raw = None
-            self.exclude_runes = QCheckBox('Exclude Runes (estimated DPS)')
+            self.exclude_runes = QPushButton('Exclude Runes: OFF')
+            self.exclude_runes.setCheckable(True)
+            self.exclude_runes.setMinimumHeight(36)
+            self.exclude_runes.setCursor(Qt.PointingHandCursor)
+            self.exclude_runes.setStyleSheet('QPushButton{background:#383838;color:white;border:1px solid #888;padding:8px;font-weight:bold;} QPushButton:checked{background:#285b40;border:1px solid #83d6a0;} QPushButton:hover{border:1px solid white;}')
             self.exclude_runes.setChecked(owner.s.get('dps_exclude_runes', False) is True)
+            self.exclude_runes.setText('Exclude Runes: ON' if self.exclude_runes.isChecked() else 'Exclude Runes: OFF')
             layout.addWidget(self.exclude_runes)
             self.exclude_runes.toggled.connect(self.rune_changed)
             self.status = QLabel('Hover a weapon in POE2 and press ' + self.key + '.'); self.status.setWordWrap(True); self.status.setTextFormat(Qt.PlainText); layout.addWidget(self.status)
             self.names = QLabel(); self.names.setWordWrap(True); self.names.setTextFormat(Qt.PlainText); layout.addWidget(self.names)
-            self.total = QLabel('Total weapon DPS: --'); self.total.setStyleSheet('font-size:22px;font-weight:bold;color:#83d6a0;'); layout.addWidget(self.total)
+            self.total = QLabel('Total weapon DPS: --'); self.total.setStyleSheet('font-size:22px;font-weight:bold;color:#83d6a0;'); self.total.setWordWrap(True); layout.addWidget(self.total)
             self.table = QTableWidget(0, 3)
             self.table.setHorizontalHeaderLabels(['Damage type', 'Damage range', 'DPS'])
             self.table.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
@@ -226,22 +231,29 @@ def create_checker(owner, title_bar):
         def fit_content(self):
             self.table.resizeRowsToContents()
             height = self.table.horizontalHeader().height() + sum(self.table.rowHeight(i) for i in range(self.table.rowCount())) + 8
-            self.layout().activate()
-            target = max(self.minimumHeight(), self.minimumSizeHint().height(), self.height() - self.table.height() + height)
+            self.table.setMinimumHeight(height)
+            layout = self.layout()
+            layout.invalidate()
+            layout.activate()
+            target = max(self.minimumHeight(), layout.sizeHint().height(), layout.totalHeightForWidth(self.width()))
             screen = self.screen()
             if screen:
                 target = min(target, max(self.minimumHeight(), screen.availableGeometry().bottom() - self.y() + 1))
             self.resize(self.width(), target)
+            self.table.setMinimumHeight(0)
         def save_position(self):
             p = self.pos()
             owner.s['dps_position'] = [p.x(), p.y()]
             owner.s['dps_size'] = [self.width(), self.height()]
             owner.save()
         def rune_changed(self, checked):
+            self.exclude_runes.setText('Exclude Runes: ON' if checked else 'Exclude Runes: OFF')
             owner.s['dps_exclude_runes'] = checked
             owner.save()
             if self.last_raw is not None:
                 self.accept_item(self.last_raw)
+            else:
+                QTimer.singleShot(0, self.fit_content)
 
         def accept_item(self, raw):
             self.clear_result()
