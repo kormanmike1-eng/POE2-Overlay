@@ -8,7 +8,6 @@ TYPES = ('Physical', 'Fire', 'Cold', 'Lightning', 'Chaos', 'Unspecified elementa
 NUM = r'(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?'
 RANGE = re.compile(rf'({NUM})\s*[-–]\s*({NUM})(.*)', re.I)
 TAGS = re.compile(r'\s*\(([^()]*)\)')
-ANNOTATIONS = {'augmented', 'unaugmented', 'modified'}
 ELEMENTS = {'fire', 'cold', 'lightning'}
 
 def number(s):
@@ -201,9 +200,12 @@ def create_checker(owner, title_bar):
             down = self.pressed(vk) and all(self.pressed(v) == (m in bits[:-1]) for m,v in mods.items())
             rising = down and not self.down; self.down = down
             hwnd = self.foreground_game()
-            if self.phase and (now > self.deadline or hwnd != self.game):
+            if self.phase and hwnd != self.game:
                 self.phase = None
-                self.clear_result(); self.status.setText('Capture cancelled or timed out. Hover a weapon and try again, or use Paste weapon.'); self.show_result()
+                return
+            if self.phase and now > self.deadline:
+                self.phase = None
+                self.clear_result(); self.status.setText('No weapon text received. Hover a weapon and try again, or use Paste weapon.'); self.show_result()
                 return
             if self.phase == 'release':
                 if self.pressed(vk) or any(self.pressed(v) for v in mods.values()): return
