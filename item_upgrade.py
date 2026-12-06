@@ -5,8 +5,8 @@ from decimal import Decimal
 
 SLOTS = ('Helmet', 'Body Armour', 'Gloves', 'Boots', 'Belt', 'Amulet',
          'Ring 1', 'Ring 2', 'Main Hand', 'Off Hand')
-KEYS = [f'{mod}+{key}' for mod in ('Ctrl', 'Ctrl+Shift', 'Alt')
-        for key in list('ABEFGHIJKLMNOPQRSTUVWYZ') + [f'F{i}' for i in range(1, 13)]]
+KEYS = [f'{mod}+{key}' for mod in ('Ctrl', 'Ctrl+Shift')
+        for key in list('ABEFGHIJKLMNOPQRSTUWYZ') + [f'F{i}' for i in range(1, 13)]]
 NUMBER = re.compile(r'(?<![\w.])[-+]?\d+(?:\.\d+)?')
 ROLL = re.compile(r'(?<=\d)\([-+]?\d+(?:\.\d+)?(?:\s*-\s*[-+]?\d+(?:\.\d+)?)?\)')
 ANNOTATION = re.compile(r'\s*\((?:augmented|implicit|crafted|enchant|fractured)\)', re.I)
@@ -154,7 +154,8 @@ def create_checker(owner, title_bar):
             self.render()
             self.status.setText('Save equipped gear first. Hover a new item and press ' + self.key + '.')
         def set_enabled(self, enabled):
-            if enabled: self.timer.start()
+            if enabled:
+                if not self.timer.isActive(): self.down = True; self.timer.start()
             else:
                 self.timer.stop(); self.phase = None; self.armed = None; self.down = False; self.hide()
         def open(self):
@@ -193,6 +194,7 @@ def create_checker(owner, title_bar):
                     slot = self.armed
                     if not fits(slot, item): raise ValueError('Item class does not match ' + slot + '.')
                     self.items[slot] = raw; self.armed = None; self.persist()
+                    self.candidate = None
                     self.status.setText('Saved equipped ' + slot + '.')
                 else:
                     self.candidate = item
