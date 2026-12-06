@@ -74,7 +74,6 @@ def create_checker(owner, title_bar):
     import ctypes
     from ctypes import wintypes
     from PySide6.QtCore import Qt, QTimer, QPoint
-    from PySide6.QtGui import QCursor
     from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel,
         QComboBox, QPushButton, QTableWidget, QTableWidgetItem, QHeaderView,
         QApplication, QDialog, QDialogButtonBox, QPlainTextEdit, QSizeGrip)
@@ -131,6 +130,16 @@ def create_checker(owner, title_bar):
             row = QHBoxLayout(); row.addStretch(); row.addWidget(QSizeGrip(self)); layout.addLayout(row)
             self.bind.currentTextChanged.connect(self.key_changed)
             self.timer = QTimer(self); self.timer.setInterval(25); self.timer.timeout.connect(self.poll)
+            self.position_timer = QTimer(self)
+            self.position_timer.setSingleShot(True)
+            self.position_timer.setInterval(300)
+            self.position_timer.timeout.connect(self.save_position)
+            saved = owner.s.get('dps_position')
+            if isinstance(saved, (list, tuple)) and len(saved) == 2 and all(type(v) is int for v in saved):
+                point = QPoint(*saved)
+                if any(screen.availableGeometry().contains(point) for screen in QApplication.screens()):
+                    self.move(point)
+            self._position_ready = True
         def set_enabled(self, enabled):
             if enabled:
                 if not self.timer.isActive(): self.down = True; self.timer.start()
@@ -156,17 +165,15 @@ def create_checker(owner, title_bar):
         def clear_result(self):
             self.names.clear(); self.total.setText('Total weapon DPS: --'); self.table.setRowCount(0); self.details.clear()
         def show_result(self):
-            if not self.isVisible():
-                cursor = QCursor.pos()
-                screen = QApplication.screenAt(cursor) or QApplication.primaryScreen()
-                if screen:
-                    bounds = screen.availableGeometry()
-                    x = cursor.x() + 24
-                    if x + self.width() > bounds.right(): x = cursor.x() - self.width() - 24
-                    x = max(bounds.left(), min(x, bounds.right() - self.width() + 1))
-                    y = max(bounds.top(), min(cursor.y(), bounds.bottom() - self.height() + 1))
-                    self.move(QPoint(x, y))
             self.show(); self.raise_()
+        def moveEvent(self, event):
+            super().moveEvent(event)
+            if getattr(self, '_position_ready', False):
+                self.position_timer.start()
+        def save_position(self):
+            p = self.pos()
+            owner.s['dps_position'] = [p.x(), p.y()]
+            owner.save()
         def accept_item(self, raw):
             self.clear_result()
             try:
@@ -231,6 +238,8 @@ def create_checker(owner, title_bar):
             elif rising and hwnd:
                 self.game = hwnd; self.phase = 'release'; self.deadline = now + 2.5
         def shutdown(self):
+            if self.position_timer.isActive():
+                self.position_timer.stop(); self.save_position()
             self.timer.stop(); self.phase = None; self.hide()
 
     return Checker()
