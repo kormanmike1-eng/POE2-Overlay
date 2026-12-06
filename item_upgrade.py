@@ -4,7 +4,7 @@ from collections import defaultdict
 from decimal import Decimal
 
 SLOTS = ('Helmet', 'Body Armour', 'Gloves', 'Boots', 'Belt', 'Amulet',
-         'Ring 1', 'Ring 2', 'Main Hand', 'Off Hand')
+         'Ring 1', 'Ring 2', 'Main Hand', 'Off Hand', 'Charm 1', 'Charm 2', 'Charm 3')
 KEYS = [f'{mod}+{key}' for mod in ('Ctrl', 'Ctrl+Shift')
         for key in list('ABEFGHIJKLMNOPQRSTUWYZ') + [f'F{i}' for i in range(1, 13)]]
 NUMBER = re.compile(r'(?<![\w.])[-+]?\d+(?:\.\d+)?')
@@ -14,6 +14,7 @@ CLASSES = {
     'Helmet': {'helmets'}, 'Body Armour': {'body armours', 'body armour'},
     'Gloves': {'gloves'}, 'Boots': {'boots'}, 'Belt': {'belts'},
     'Amulet': {'amulets'}, 'Ring 1': {'rings'}, 'Ring 2': {'rings'},
+    'Charm 1': {'charms'}, 'Charm 2': {'charms'}, 'Charm 3': {'charms'},
 }
 WEAPONS = {'bows', 'crossbows', 'wands', 'staves', 'staffs', 'quarterstaves',
            'sceptres', 'spears', 'flails', 'daggers', 'claws', 'one hand maces',
@@ -145,7 +146,7 @@ def create_checker(owner, title_bar):
             self.table.setEditTriggers(QTableWidget.NoEditTriggers)
             self.table.setWordWrap(True); layout.addWidget(self.table, 1)
             self.requirements = QLabel(); self.requirements.setWordWrap(True); self.requirements.setTextFormat(Qt.PlainText); layout.addWidget(self.requirements)
-            note = QLabel('Literal item stats only. Higher numbers are not always better. Select the correct slot; update saved gear after equipping an upgrade.')
+            note = QLabel('Literal item stats only. Green/red indicate numeric increases/decreases or added/removed lines, not overall build quality. Update saved gear after equipping an upgrade.')
             note.setWordWrap(True); layout.addWidget(note)
             row = QHBoxLayout(); row.addStretch(); row.addWidget(QSizeGrip(self)); layout.addLayout(row)
             self.slot.currentTextChanged.connect(self.slot_changed)
@@ -227,6 +228,8 @@ def create_checker(owner, title_bar):
                         from PySide6.QtGui import QColor
                         if value == 'Added': cell.setForeground(QColor('#83d6a0'))
                         elif value == 'Removed': cell.setForeground(QColor('#ff9999'))
+                        elif re.fullmatch(r'\+\d+(?:\.\d+)?(?: / \+\d+(?:\.\d+)?)*', value) and any(Decimal(v) > 0 for v in value.split(' / ')): cell.setForeground(QColor('#83d6a0'))
+                        elif re.fullmatch(r'-\d+(?:\.\d+)?(?: / -\d+(?:\.\d+)?)*', value): cell.setForeground(QColor('#ff9999'))
                     self.table.setItem(i, j, cell)
             self.table.resizeRowsToContents()
             self.requirements.setText('Requirements (not evaluated): ' + ('; '.join(old['requirements']) or 'Not listed') + ' → ' + ('; '.join(new['requirements']) or 'Not listed'))
