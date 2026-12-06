@@ -453,6 +453,77 @@ class MapTimer(QWidget):
   self.recent.setText('\n'.join(f"{x['name']}  {fmt(x['seconds'])}  {x['status']}" for x in reversed(self.history)) or 'No finished maps yet')
 
 
+class TwitchControls(QWidget):
+ def __init__(self,owner):
+  super().__init__(None,Qt.Window|Qt.FramelessWindowHint|Qt.WindowStaysOnTopHint)
+  self.owner=owner;self.player=None
+  self.setWindowTitle('Yogiz POE2 Overlay | Twitch Controls')
+  self.setAttribute(Qt.WA_TranslucentBackground,True)
+  self.setStyleSheet('QWidget {color:white;} QLabel {background:transparent;color:white;} QLineEdit {background:#303030;color:white;border:1px solid #666;padding:6px;} QPushButton {background:#383838;color:white;border:1px solid #555;padding:6px;} QPushButton:hover {background:#505050;} QPushButton:disabled {color:#888;}')
+  layout=QVBoxLayout(self);layout.addWidget(TradeTitleBar(self,'Yogiz POE2 Overlay | Twitch'))
+  self.channel=QLineEdit(str(owner.s.get('channel','')));self.channel.setPlaceholderText('Twitch channel or URL');layout.addWidget(self.channel)
+  row=QHBoxLayout();watch=QPushButton('Watch');watch.clicked.connect(self.watch);row.addWidget(watch);self.stop_button=QPushButton('Stop Player');self.stop_button.clicked.connect(self.stop_player);row.addWidget(self.stop_button);layout.addLayout(row)
+  self.status=QLabel('Choose a channel and click Watch. Notes remain available.');self.status.setWordWrap(True);layout.addWidget(self.status)
+  self.channel.returnPressed.connect(self.watch)
+  self.resize(390,150)
+  self.stop_button.setEnabled(False)
+  self.timer=QTimer(self);self.timer.timeout.connect(self.check_player);self.timer.start(500)
+ def toggle(self):
+  if self.isVisible():self.hide();return
+  if not self.owner.feature('twitch'):return
+  if not getattr(self,'positioned',False):
+   try:
+    x=int(self.owner.s.get('twitch_x',self.owner.x()+self.owner.width()+12));y=int(self.owner.s.get('twitch_y',self.owner.y()))
+   except (TypeError,ValueError):x=self.owner.x();y=self.owner.y()
+   screen=QApplication.screenAt(QPoint(x,y)) or self.owner.screen()
+   if screen:
+    bounds=screen.availableGeometry();x=max(bounds.left(),min(x,bounds.right()-self.width()+1));y=max(bounds.top(),min(y,bounds.bottom()-self.height()+1))
+   self.move(x,y);self.positioned=True
+  self.show();self.raise_();self.activateWindow()
+ def remember_position(self):
+  if getattr(self,'positioned',False):
+   self.owner.s.update(twitch_x=self.x(),twitch_y=self.y())
+ def hideEvent(self,event):
+  self.remember_position()
+  super().hideEvent(event)
+ def watch(self):
+  if not self.owner.feature('twitch'):return
+  raw=self.channel.text().strip()
+  try:
+   parsed=urlparse(raw if '://' in raw else 'https://'+raw) if '/' in raw else None
+   if parsed and parsed.hostname not in ('twitch.tv','www.twitch.tv','m.twitch.tv'):
+    raise ValueError('Enter a Twitch channel name or Twitch URL.')
+   name=parsed.path.strip('/').split('/')[0] if parsed else raw
+   if not re.fullmatch(r'[A-Za-z0-9_]{1,25}',name):raise ValueError('Enter a Twitch channel name or Twitch URL.')
+  except ValueError as exc:
+   self.status.setText(str(exc));return
+  self.stop_player()
+  self.owner.s['channel']=name;self.channel.setText(name);self.remember_position();self.owner.save()
+  x,y=self.x(),self.y()+self.height()+8
+  screen=self.screen()
+  width,height=480,320
+  if screen:
+   bounds=screen.availableGeometry();width=min(width,bounds.width());height=min(height,bounds.height());x=max(bounds.left(),min(x,bounds.right()-width+1));y=max(bounds.top(),min(y,bounds.bottom()-height+1))
+  try:
+   self.player=subprocess.Popen([sys.executable,str(path.parent/'twitch_player_v11.pyw'),f'http://localhost:{server.server_port}/?channel={name}',str(x),str(y),str(width),str(height)])
+   self.status.setText('Player launched. You can hide these controls and keep using Notes.')
+   self.stop_button.setEnabled(True)
+  except OSError as exc:
+   self.status.setText('Could not open Twitch player: '+str(exc))
+ def check_player(self):
+  if self.player is not None and self.player.poll() is not None:
+   code=self.player.returncode;self.player=None;self.stop_button.setEnabled(False)
+   self.status.setText('Player closed. Click Watch to reopen.' if code==0 else 'Player exited with an error. Check twitch_error.txt or click Watch to retry.')
+ def stop_player(self):
+  if self.player is not None:
+   try:
+    if self.player.poll() is None:self.player.terminate()
+   except OSError:pass
+   self.player=None
+  self.stop_button.setEnabled(False);self.status.setText('Player stopped. Click Watch to reopen.')
+ def shutdown(self):
+  self.remember_position();self.timer.stop();self.stop_player();self.hide()
+
 class Overlay(QWidget):
  def __init__(self):
   super().__init__();self.setWindowFlags(Qt.FramelessWindowHint|Qt.WindowStaysOnTopHint|Qt.Window|Qt.WindowSystemMenuHint|Qt.WindowMinimizeButtonHint);self.setAttribute(Qt.WA_TranslucentBackground);self.setWindowTitle('Yogiz POE2 Overlay')
@@ -463,32 +534,29 @@ class Overlay(QWidget):
   except Exception as e: QMessageBox.warning(self,'Notes could not load',str(e));raise
   self.setStyleSheet('QToolButton,QPushButton {background:#252525;color:white;border:0;padding:5px;} QToolButton:hover,QPushButton:hover {background:#555;} QLabel {color:white;} QPlainTextEdit {background:transparent;color:white;border:0;} QMessageBox {background:#202020;color:white;}')
   layout=QHBoxLayout(self);layout.setContentsMargins(2,2,2,2);layout.setSpacing(4);tools=QVBoxLayout();tools.setSpacing(1);layout.addLayout(tools)
-  self.trade=TradeWindow(self);self.guide=Guide();self.whisper=create_control(self,path.parent);self.map_timer=None;self.flipper=None;self.bundled_price=None;self.macros=Bar(self);self.buttons=[];self.updater=Updater(self);QTimer.singleShot(1800,self.updater.check)
-  for symbol,tip,fn in [('↑','Previous note',lambda:self.move_note(-1)),('↓','Next note',lambda:self.move_note(1)),('+','New note',lambda:self.edit(True)),('−','Delete note',self.delete),('✎','Edit note',lambda:self.edit(False)),('▣','Switch Notes / Twitch',self.toggle),('▤','Show / hide campaign (auto updates every 6h)',self.toggle_guide),('C','Chat macros: clickable icons and keybinds',self.macros.toggle_bar),('↗','Live Trade',self.trade.show),('◷','Map Timer (show / hide)',self.toggle_map_timer),('¤','Currency Flipper',self.toggle_flipper),('$','Price Checker',self.toggle_price_checker),('⚙','Settings',self.settings),('—','Minimize',self.showMinimized),('×','Close',self.close)]:
+  self.trade=TradeWindow(self);self.guide=Guide();self.whisper=create_control(self,path.parent);self.twitch=TwitchControls(self);self.map_timer=None;self.flipper=None;self.bundled_price=None;self.macros=Bar(self);self.buttons=[];self.updater=Updater(self);QTimer.singleShot(1800,self.updater.check)
+  for symbol,tip,fn in [('↑','Previous note',lambda:self.move_note(-1)),('↓','Next note',lambda:self.move_note(1)),('+','New note',lambda:self.edit(True)),('−','Delete note',self.delete),('✎','Edit note',lambda:self.edit(False)),('▣','Twitch player',self.twitch.toggle),('▤','Show / hide campaign (auto updates every 6h)',self.toggle_guide),('C','Chat macros: clickable icons and keybinds',self.macros.toggle_bar),('↗','Live Trade',self.trade.show),('◷','Map Timer (show / hide)',self.toggle_map_timer),('¤','Currency Flipper',self.toggle_flipper),('$','Price Checker',self.toggle_price_checker),('⚙','Settings',self.settings),('—','Minimize',self.showMinimized),('×','Close',self.close)]:
    b=QToolButton();b.setText(symbol);b.setToolTip(tip);b.setFixedSize(26,26);b.setFont(QFont('Segoe UI Symbol',11));b.clicked.connect(fn);tools.addWidget(b);
-   if tip=='Switch Notes / Twitch':
+   if tip=='Twitch player':
     pix=QPixmap(24,24);pix.fill(Qt.transparent);p=QPainter(pix);p.setRenderHint(QPainter.Antialiasing);p.setPen(Qt.NoPen);p.setBrush(QColor('#9146FF'));p.drawPolygon(QPolygon([QPoint(4,1),QPoint(23,1),QPoint(23,15),QPoint(17,21),QPoint(12,21),QPoint(8,24),QPoint(8,21),QPoint(1,21),QPoint(1,5)]));p.setBrush(QColor('white'));p.drawPolygon(QPolygon([QPoint(6,4),QPoint(20,4),QPoint(20,14),QPoint(16,18),QPoint(12,18),QPoint(9,21),QPoint(9,18),QPoint(6,18)]));p.setBrush(QColor('#9146FF'));p.drawRect(10,7,2,6);p.drawRect(15,7,2,6);p.end();b.setText('');b.setIcon(QIcon(pix));b.setIconSize(QSize(22,22))
    self.buttons.append(b)
   tools.addStretch();right=QVBoxLayout();layout.addLayout(right,1);self.header=QLabel();self.header.setCursor(Qt.SizeAllCursor);self.header.mousePressEvent=self.drag_start;self.header.mouseMoveEvent=self.drag_move;self.header.mouseReleaseEvent=lambda e:self.save();right.addWidget(self.header)
-  self.stack=QStackedWidget();right.addWidget(self.stack,1);self.note=QPlainTextEdit();self.note.setReadOnly(True);self.note.setFont(QFont('Segoe UI',int(self.s['font'])));self.note.viewport().setAutoFillBackground(False);self.stack.addWidget(self.note)
-  self.video=QWidget();v=QVBoxLayout(self.video);v.setContentsMargins(0,0,0,0);r=QHBoxLayout();self.channel=QLineEdit(str(self.s['channel']));self.channel.setPlaceholderText('Twitch channel or URL');r.addWidget(self.channel);go=QPushButton('Watch');go.clicked.connect(self.watch);r.addWidget(go);v.addLayout(r);self.player=None;self.status=QLabel('Watch opens the always-on-top Edge player.');self.status.setWordWrap(True);v.addWidget(self.status,1);self.stack.addWidget(self.video);self.channel.returnPressed.connect(self.watch)
+  self.note=QPlainTextEdit();self.note.setReadOnly(True);self.note.setFont(QFont('Segoe UI',int(self.s['font'])));self.note.viewport().setAutoFillBackground(False);right.addWidget(self.note,1)
   bottom=QHBoxLayout();bottom.addStretch();grip=QToolButton(self);grip.setText('◢');grip.setFont(QFont('Segoe UI Symbol',8));grip.setFixedSize(12,12);grip.setStyleSheet('QToolButton {background:transparent;color:white;padding:0;border:0;} QToolButton:hover {background:#555;}');grip.setCursor(Qt.SizeFDiagCursor);grip.setToolTip('Drag to resize');grip.mousePressEvent=self.resize_start;grip.mouseMoveEvent=self.resize_drag;grip.mouseReleaseEvent=self.resize_end;bottom.addWidget(grip);right.addLayout(bottom)
   self.setMinimumSize(320,300);self.resize(max(320,int(self.s['width'])),max(300,int(self.s['height'])));self.move(int(self.s['x']),int(self.s['y']));self.refresh();self.apply_features()
  def feature(self,key):
   return self.s.get('features',{}).get(key,True)
  def apply_features(self):
   notes,twitch=self.feature('notes'),self.feature('twitch')
-  for i,key in enumerate(('notes','notes','notes','notes','notes','switch','campaign','macros','trade','map','flipper','price')):
-   self.buttons[i].setHidden(not (notes and twitch if key=='switch' else self.feature(key)))
+  for i,key in enumerate(('notes','notes','notes','notes','notes','twitch','campaign','macros','trade','map','flipper','price')):
+   self.buttons[i].setHidden(not self.feature(key))
   if not self.feature('price') and self.bundled_price:
    self.bundled_price.stop();self.bundled_price.hide()
-  if not twitch:self.stop_player()
-  if not notes and twitch:self.stack.setCurrentIndex(1)
-  elif not twitch:self.stack.setCurrentIndex(0)
-  self.stack.setVisible(notes or twitch)
-  self.header.setText('Yogiz POE2 Overlay')
-  if notes or twitch:self.refresh()
-  for b in self.buttons[:5]:b.setEnabled(self.stack.currentIndex()==0)
+  if not twitch:
+   self.twitch.stop_player();self.twitch.hide()
+  self.note.setVisible(notes)
+  for b in self.buttons[:5]:b.setEnabled(notes)
+  self.refresh()
   if not self.feature('campaign'):
    self.guide.hide_guide();self.guide.pause_clock()
   self.guide.log_timer.start() if self.feature('campaign') or self.feature('map') else self.guide.log_timer.stop()
@@ -560,7 +628,7 @@ class Overlay(QWidget):
   try: tmp.write_text(json.dumps(dict(notes=self.notes,index=self.i,settings=self.s),ensure_ascii=False),encoding='utf-8');tmp.replace(path)
   except OSError as e: QMessageBox.warning(self,'Save failed',str(e))
  def refresh(self):
-  self.header.setText(f'Yogiz POE2 Overlay • {self.i+1}/{len(self.notes)}' if self.stack.currentIndex()==0 else 'Yogiz POE2 Overlay • Twitch');self.note.setPlainText(self.notes[self.i]);self.buttons[0].setEnabled(self.i>0 and self.stack.currentIndex()==0);self.buttons[1].setEnabled(self.i<len(self.notes)-1 and self.stack.currentIndex()==0)
+  notes=self.feature('notes');self.header.setText(f'Yogiz POE2 Overlay • {self.i+1}/{len(self.notes)}' if notes else 'Yogiz POE2 Overlay');self.note.setPlainText(self.notes[self.i]);self.buttons[0].setEnabled(notes and self.i>0);self.buttons[1].setEnabled(notes and self.i<len(self.notes)-1)
  def move_note(self,d): self.i=max(0,min(len(self.notes)-1,self.i+d));self.refresh();self.save()
  def edit(self,new):
   dlg=QDialog(self);dlg.setStyleSheet('QDialog,QMessageBox,QInputDialog {background:transparent;color:#ffffff;} QLabel {color:#ffffff;background:transparent;} QSpinBox,QLineEdit,QPlainTextEdit,QTextEdit {background:#303030;color:#ffffff;border:1px solid #666;border-radius:3px;padding:4px;selection-background-color:#506b91;selection-color:white;} QPushButton {background:#383838;color:white;border:1px solid #555;padding:6px;} QPushButton:hover {background:#505050;}');dlg.setWindowTitle('New note' if new else 'Edit note');dlg.resize(550,380);l=QVBoxLayout(dlg);editor=QPlainTextEdit('' if new else self.notes[self.i]);l.addWidget(editor);b=QDialogButtonBox(QDialogButtonBox.Save|QDialogButtonBox.Cancel);b.accepted.connect(dlg.accept);b.rejected.connect(dlg.reject);l.addWidget(b)
@@ -571,22 +639,6 @@ class Overlay(QWidget):
  def delete(self):
   if QMessageBox.question(self,'Delete','Delete current note?')==QMessageBox.Yes:
    self.notes.pop(self.i);self.notes=self.notes or [''];self.i=min(self.i,len(self.notes)-1);self.refresh();self.save()
- def toggle(self):
-  mode=1-self.stack.currentIndex();self.stack.setCurrentIndex(mode)
-  for b in self.buttons[2:5]:b.setEnabled(not mode)
-  if mode:
-   if self.s['channel']:self.watch()
-  else:self.stop_player()
-  self.refresh();self.save()
- def watch(self):
-  raw=self.channel.text().strip();parsed=urlparse(raw if '://' in raw else 'https://'+raw) if '/' in raw else None
-  name=parsed.path.strip('/').split('/')[0] if parsed else raw
-  if not re.fullmatch(r'[A-Za-z0-9_]{1,25}',name):QMessageBox.warning(self,'Twitch','Enter a channel name or channel URL.');return
-  self.s['channel']=name;self.channel.setText(name);self.stop_player();self.player=subprocess.Popen([sys.executable,str(path.parent/'twitch_player_v11.pyw'),f'http://localhost:{server.server_port}/?channel={name}',str(self.x()+36),str(self.y()+65),str(max(400,self.width()-36)),str(max(300,self.height()-65))]);self.status.setText('Edge player opened. Switch to Notes to close it. Press Watch to reopen after minimizing.');self.save()
- def stop_player(self):
-  if self.player is not None:
-   if self.player.poll() is None:self.player.terminate()
-   self.player=None
  def import_notes(self):
   filename,_=QFileDialog.getOpenFileName(self,'Import notes',str(path.parent),'JSON files (*.json)')
   if not filename:return
@@ -596,7 +648,7 @@ class Overlay(QWidget):
    idx=max(0,min(int(d.get('index',0)),len(notes)-1))
    if QMessageBox.question(self,'Import notes',f'Replace current notes with {len(notes)} imported notes? A backup will be saved.')!=QMessageBox.Yes:return
    if path.exists():shutil.copy2(path,path.with_name('notes-backup-'+datetime.now().strftime('%Y%m%d-%H%M%S-%f')+'.json'))
-   self.notes=notes;self.i=idx;self.stack.setCurrentIndex(0);self.refresh();self.save()
+   self.notes=notes;self.i=idx;self.refresh();self.save()
   except Exception as e:QMessageBox.warning(self,'Import failed',str(e))
  def install_trade_extension(self):
   import os
@@ -632,11 +684,7 @@ class Overlay(QWidget):
   imp.setEnabled(self.feature('notes'));trade_button.setEnabled(self.feature('trade'));macros_button.setEnabled(self.feature('macros'))
   b=QDialogButtonBox(QDialogButtonBox.Ok|QDialogButtonBox.Cancel);b.accepted.connect(dlg.accept);b.rejected.connect(dlg.reject);l.addRow(b)
   if dlg.exec():self.s['features']={k:b.isChecked() for k,b in feature_boxes.items()};self.apply_features();self.s['font']=fields['font'].value();self.note.setFont(QFont('Segoe UI',self.s['font']));self.save()
- def changeEvent(self,e):
-  from PySide6.QtCore import QEvent
-  if e.type()==QEvent.WindowStateChange and hasattr(self,'player') and self.isMinimized():self.stop_player()
-  super().changeEvent(e)
- def closeEvent(self,e):self.save();self.whisper.shutdown();self.bundled_price and self.bundled_price.stop();self.map_timer and self.map_timer.close();self.trade.alert.close();self.trade.close();self.macros.shutdown();self.stop_player();self.guide.pause_clock();self.guide.hide_guide();self.guide.log_timer.stop();self.guide.update_timer.stop();e.accept();QApplication.quit()
+ def closeEvent(self,e):self.twitch.shutdown();self.save();self.whisper.shutdown();self.bundled_price and self.bundled_price.stop();self.map_timer and self.map_timer.close();self.trade.alert.close();self.trade.close();self.macros.shutdown();self.guide.pause_clock();self.guide.hide_guide();self.guide.log_timer.stop();self.guide.update_timer.stop();e.accept();QApplication.quit()
 if sys.platform=='win32':
  import ctypes
  ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID('Yogiz.Poe2.Overlay')
