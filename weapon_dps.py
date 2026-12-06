@@ -127,13 +127,22 @@ def create_checker(owner, title_bar):
             self.details = QLabel(); self.details.setWordWrap(True); self.details.setTextFormat(Qt.PlainText); layout.addWidget(self.details)
             note = QLabel('Raw weapon DPS = average damage × attacks per second. Excludes skill modifiers, critical strikes, reload downtime and character bonuses.')
             note.setWordWrap(True); layout.addWidget(note)
-            row = QHBoxLayout(); row.addStretch(); row.addWidget(QSizeGrip(self)); layout.addLayout(row)
+            row = QHBoxLayout()
+            fit = QPushButton('Fit to content'); fit.clicked.connect(self.fit_content); row.addWidget(fit)
+            row.addStretch()
+            grip = QSizeGrip(self); grip.setFixedSize(24, 24)
+            grip.setStyleSheet('QSizeGrip{background:#555;border:1px solid #aaa;}')
+            grip.setToolTip('Drag to resize window')
+            row.addWidget(grip); layout.addLayout(row)
             self.bind.currentTextChanged.connect(self.key_changed)
             self.timer = QTimer(self); self.timer.setInterval(25); self.timer.timeout.connect(self.poll)
             self.position_timer = QTimer(self)
             self.position_timer.setSingleShot(True)
             self.position_timer.setInterval(300)
             self.position_timer.timeout.connect(self.save_position)
+            size = owner.s.get('dps_size')
+            if isinstance(size, (list, tuple)) and len(size) == 2 and all(type(v) is int and 0 < v < 10000 for v in size):
+                self.resize(*size)
             saved = owner.s.get('dps_position')
             if isinstance(saved, (list, tuple)) and len(saved) == 2 and all(type(v) is int for v in saved):
                 point = QPoint(*saved)
@@ -170,9 +179,23 @@ def create_checker(owner, title_bar):
             super().moveEvent(event)
             if getattr(self, '_position_ready', False):
                 self.position_timer.start()
+        def resizeEvent(self, event):
+            super().resizeEvent(event)
+            if getattr(self, '_position_ready', False):
+                self.position_timer.start()
+        def fit_content(self):
+            self.table.resizeRowsToContents()
+            height = self.table.horizontalHeader().height() + sum(self.table.rowHeight(i) for i in range(self.table.rowCount())) + 8
+            self.layout().activate()
+            target = max(self.minimumHeight(), self.height() - self.table.height() + height)
+            screen = self.screen()
+            if screen:
+                target = min(target, max(self.minimumHeight(), screen.availableGeometry().bottom() - self.y() + 1))
+            self.resize(self.width(), target)
         def save_position(self):
             p = self.pos()
             owner.s['dps_position'] = [p.x(), p.y()]
+            owner.s['dps_size'] = [self.width(), self.height()]
             owner.save()
         def accept_item(self, raw):
             self.clear_result()
