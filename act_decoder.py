@@ -67,6 +67,12 @@ class ActDecoder(QWidget):
         self.auto.setChecked(bool(owner.s.get("act_decoder_auto", True)))
         self.auto.toggled.connect(self.save_auto)
         toolbar.addWidget(self.auto)
+        log_button = QPushButton("Select Client.txt")
+        log_button.clicked.connect(self.select_log)
+        toolbar.addWidget(log_button)
+        self.log_status = QLabel("Detecting game log...")
+        self.log_status.setWordWrap(True)
+        layout.addWidget(self.log_status)
 
         controls = QHBoxLayout()
         layout.addLayout(controls)
@@ -109,10 +115,23 @@ class ActDecoder(QWidget):
         if not self.enabled:
             self.hide()
 
+    def select_log(self):
+        self.owner.guide.pick()
+        self.watcher = AreaLogWatcher()
+        self.poll()
+
     def poll(self):
         if not self.enabled:
             return
-        area = self.watcher.poll(self.owner.guide.log)
+        logfile = self.owner.guide.log
+        if not logfile or not Path(logfile).is_file():
+            self.log_status.setText("Client.txt not found. Select the POE2 game log.")
+            return
+        area = self.watcher.poll(logfile)
+        if area is not None:
+            self.last_logged_area = area
+        self.log_status.setText("Log: " + str(logfile) + "\nDetected area: " +
+                                getattr(self, "last_logged_area", "No area entry found yet"))
         if area is None:
             return
         current = resolve_area(area, self.manifest)
