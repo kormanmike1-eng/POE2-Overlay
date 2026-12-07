@@ -13,7 +13,7 @@ from pathlib import Path
 
 from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtWidgets import *
-from currency_engine import BASE_NAMES, screen, scout_names
+from currency_engine import BASE_NAMES, screen, scout_names, reference_rates
 
 ROOT = Path(__file__).resolve().parent
 SETTINGS = ROOT / "currency_settings.json"
@@ -108,8 +108,12 @@ class CurrencyFlipper(QWidget):
         self.status = QLabel("Fetching official completed hourly exchange history...")
         self.status.setWordWrap(True)
         main.addWidget(self.status)
+        self.rates = QLabel("Waiting for official base currency prices...")
+        self.rates.setWordWrap(True)
+        main.addWidget(self.rates)
         self.tree = QTreeWidget()
         self.tree.setWordWrap(True)
+        self.tree.setColumnWidth(0, 560)
         self.tree.setHeaderLabels([
             "Historical route (not live)", "Buffered ROI",
             "Estimated gain before gold", "Hourly item volume",
@@ -235,14 +239,22 @@ class CurrencyFlipper(QWidget):
         self.tree.clear()
         data = self.data
         if not data:
+            self.rates.setText("Official price references unavailable")
             self.tree.addTopLevelItem(QTreeWidgetItem(["No official data available"]))
             return
         if self.league.currentText() != data.get("league"):
             self.tree.addTopLevelItem(QTreeWidgetItem(["Refreshing selected league..."]))
             return
         if time.time() - data["hour"] > 4 * 3600 or time.time() < data["hour"]:
+            self.rates.setText("Market data expired")
             self.tree.addTopLevelItem(QTreeWidgetItem(["Historical exchange data is stale"]))
             return
+        refs = reference_rates(data["markets"], data["league"])
+        self.rates.setText("  |  ".join(
+            f'1 {BASE_NAMES[r["have"]]} ≈ {r["average"]:.3g} {BASE_NAMES[r["want"]]} '
+            f'(hourly {r["low"]:.3g}–{r["high"]:.3g})'
+            for r in refs
+        ) or "Base currency rates unavailable")
         rows = screen(
             data["markets"], data["league"], data["names"],
             starts=(self.currency.currentData(),),
