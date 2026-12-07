@@ -105,6 +105,9 @@ class CurrencyFlipper(QWidget):
         except (TypeError, ValueError): self.minimum.setValue(3)
         controls.addWidget(QLabel("Minimum buffered ROI"))
         controls.addWidget(self.minimum)
+        self.average_mode = QCheckBox("Show average-price leads")
+        self.average_mode.setChecked(True)
+        main.addWidget(self.average_mode)
         self.status = QLabel("Fetching official completed hourly exchange history...")
         self.status.setWordWrap(True)
         main.addWidget(self.status)
@@ -115,7 +118,7 @@ class CurrencyFlipper(QWidget):
         self.tree.setWordWrap(True)
         self.tree.setColumnWidth(0, 560)
         self.tree.setHeaderLabels([
-            "Historical route (not live)", "Buffered ROI",
+            "Historical route (not live)", "Estimated ROI",
             "Estimated gain before gold", "Hourly item volume",
         ])
         main.addWidget(self.tree, 1)
@@ -132,6 +135,7 @@ class CurrencyFlipper(QWidget):
         self.currency.currentIndexChanged.connect(self.calculate)
         self.budget.valueChanged.connect(self.calculate)
         self.minimum.valueChanged.connect(self.calculate)
+        self.average_mode.toggled.connect(self.calculate)
         self.timer = QTimer(self)
         self.timer.timeout.connect(lambda: self.fetch() if self.auto.isChecked() else None)
         self.timer.start(300000)
@@ -260,10 +264,18 @@ class CurrencyFlipper(QWidget):
             starts=(self.currency.currentData(),),
             budget=self.budget.value(), min_roi=self.minimum.value(),
         )
-        for result in rows[:20]:
+        if self.average_mode.isChecked():
+            conservative_routes = {row["route"] for row in rows}
+            leads = screen(
+                data["markets"], data["league"], data["names"],
+                starts=(self.currency.currentData(),), budget=self.budget.value(),
+                min_roi=self.minimum.value(), historical_average=True,
+            )
+            rows.extend(row for row in leads if row["route"] not in conservative_routes)
+        for result in rows[:30]:
             start, _, middle, _ = result["route"]
             title = (
-                f'{result["item_name"]} | {BASE_NAMES[start]} → '
+                f'{result["confidence"]} | {result["item_name"]} | {BASE_NAMES[start]} → '
                 f'item → {BASE_NAMES[middle]} → {BASE_NAMES[start]}'
             )
             parent = QTreeWidgetItem([
@@ -277,12 +289,14 @@ class CurrencyFlipper(QWidget):
                 b = data["names"].get(want, want.rsplit("/", 1)[-1])
                 parent.addChild(QTreeWidgetItem([f"{spent} {a} → {received} {b}"]))
             parent.addChild(QTreeWidgetItem([
-                "Worst hourly prices plus a further 2% adverse allowance per leg."
+                ("Hourly average prices minus 2% per leg; stock unverified, high risk."
+                 if result["confidence"] == "average-price lead" else
+                 "Worst hourly prices plus a further 2% adverse allowance per leg.")
             ]))
             parent.addChild(QTreeWidgetItem([
                 "No live quotes or gold fee valuation. Verify in-game before trading."
             ]))
         if not rows:
             self.tree.addTopLevelItem(QTreeWidgetItem([
-                "No sufficiently robust historical opportunities at this budget"
+                "No matching historical leads. Try a larger budget or another starting currency."
             ]))
