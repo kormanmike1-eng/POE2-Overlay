@@ -223,3 +223,47 @@ def validate_reference_routes(rows, names, prices, tolerance=.25):
         if len(deviations) == len(row["steps"]) and max(deviations) <= tolerance:
             accepted.append(dict(row, reference_deviation=max(deviations)))
     return accepted
+
+
+def research_cycles(markets, league, names, start, budget, min_roi=3, max_legs=4):
+    """Rank historical price disagreements before applying whole-unit feasibility.
+    A reciprocal hourly average is not a bid/ask quote.
+    """
+    from math import ceil
+    graph = {}
+    for book in build_books(markets, league).values():
+        for a, b in (book.pair, book.pair[::-1]):
+            if a not in names or b not in names:
+                continue
+            rate = book.volume[b] / book.volume[a]
+            graph.setdefault(a, {})[b] = (rate, book)
+    rows = []
+    def walk(path, multiplier):
+        a = path[-1]
+        for b, (rate, book) in graph.get(a, {}).items():
+            if b == start:
+                if len(path) < 3:
+                    continue
+                gross = (multiplier * rate - 1) * 100
+                if not min_roi <= gross <= 200:
+                    continue
+                route = tuple(path + [start])
+                steps = []
+                current = budget
+                for x, y in zip(route, route[1:]):
+                    r, edge = graph[x][y]
+                    received = floor(current * r * .98)
+                    if received < 1 or current > edge.volume[x] or received > edge.volume[y]:
+                        break
+                    steps.append((x, current, y, received))
+                    current = received
+                feasible = len(steps) == len(route)-1
+                rows.append(dict(route=route, gross_roi=gross, steps=steps if feasible else [],
+                                 roi=(current/budget-1)*100 if feasible else None,
+                                 profit=current-budget if feasible else None,
+                                 volume=min(graph[x][y][1].volume[y] for x,y in zip(route,route[1:]))))
+            elif len(path) < max_legs and b not in path:
+                walk(path+[b], multiplier*rate)
+    if budget > 0:
+        walk([start], 1.0)
+    return sorted(rows, key=lambda r:r["gross_roi"], reverse=True)[:100]
