@@ -58,7 +58,12 @@ def validate(items):
         if hotkey and hotkey in used:
             raise ValueError(f'Duplicate shortcut: {hotkey}.')
         used.add(hotkey) if hotkey else None
-        result.append({'name': name, 'command': command, 'icon': icon, 'hotkey': hotkey})
+        channel = str(item.get('discord_channel', '')).strip()
+        title = str(item.get('discord_title', '')).strip()
+        if channel and (not re.fullmatch(r'https://discord\.com/channels/[0-9]+/[0-9]+', channel) or not title or 'discord' not in title.casefold()):
+            raise ValueError('Discord macros require a channel URL and exact Discord window title.')
+        result.append({'name': name, 'command': command, 'icon': icon, 'hotkey': hotkey,
+                       'discord_channel': channel, 'discord_title': title})
     return result
 
 
@@ -237,6 +242,46 @@ def send_chat(command, from_hotkey=False):
     return True
 
 
+def send_discord(item, from_hotkey=False):
+    if sys.platform != 'win32':
+        raise RuntimeError('Windows only.')
+    u32 = ctypes.windll.user32
+    game = game_window()
+    if from_hotkey and u32.GetForegroundWindow() != game:
+        return False
+    if not game:
+        raise RuntimeError('Open POE2 first.')
+    # Use the installed Discord protocol, never credentials or private APIs.
+    os.startfile(item['discord_channel'].replace('https://discord.com/', 'discord://', 1))
+    def verified():
+        hwnd = u32.GetForegroundWindow()
+        buf = ctypes.create_unicode_buffer(1024)
+        u32.GetWindowTextW(hwnd, buf, len(buf))
+        return hwnd if buf.value == item['discord_title'] else 0
+    try:
+        deadline = time.monotonic() + 4
+        while time.monotonic() < deadline and not verified():
+            time.sleep(.1)
+        hwnd = verified()
+        if not hwnd:
+            raise RuntimeError('Discord channel title did not match; nothing sent.')
+        time.sleep(.4)
+        if verified() != hwnd:
+            raise RuntimeError('Discord focus changed; nothing sent.')
+        # Discord focuses its composer when typing in a text channel.
+        _tap(0x1B)
+        if verified() != hwnd:
+            raise RuntimeError('Discord focus changed; nothing sent.')
+        _type(item['command'])
+        if verified() != hwnd:
+            raise RuntimeError('Discord focus changed; message not submitted.')
+        _tap(0x0D)
+        return True
+    finally:
+        if verified():
+            u32.SetForegroundWindow(game)
+
+
 class Editor(QDialog):
     def __init__(self, data, parent=None):
         super().__init__(parent)
@@ -267,6 +312,12 @@ class Editor(QDialog):
         self.hotkey.addItems(HOTKEYS)
         form.addRow('Label', self.name)
         form.addRow('Chat command', self.command)
+        self.discord_channel = QLineEdit()
+        self.discord_channel.setPlaceholderText('https://discord.com/channels/server/channel')
+        self.discord_title = QLineEdit()
+        self.discord_title.setPlaceholderText('Exact Discord window title')
+        form.addRow('Discord channel (optional)', self.discord_channel)
+        form.addRow('Discord window title', self.discord_title)
         form.addRow('Icon', self.icon)
         form.addRow('Keybind', self.hotkey)
         root.addWidget(QLabel('Each click or hotkey sends one chat line. Only active while POE2 is focused.'))
@@ -277,6 +328,8 @@ class Editor(QDialog):
         add.clicked.connect(self.add)
         delete.clicked.connect(self.remove)
         self.list.currentRowChanged.connect(self.choose)
+        self.discord_channel.textEdited.connect(self.write_current)
+        self.discord_title.textEdited.connect(self.write_current)
         self.name.textEdited.connect(self.write_current)
         self.command.textEdited.connect(self.write_current)
         self.icon.currentIndexChanged.connect(self.write_current)
@@ -294,12 +347,14 @@ class Editor(QDialog):
     def choose(self, idx):
         self._loading = True
         enabled = 0 <= idx < len(self.items)
-        for control in (self.name, self.command, self.icon, self.hotkey):
+        for control in (self.name, self.command, self.icon, self.hotkey, self.discord_channel, self.discord_title):
             control.setEnabled(enabled)
         if enabled:
             m = self.items[idx]
             self.name.setText(m['name'])
             self.command.setText(m['command'])
+            self.discord_channel.setText(m.get('discord_channel', ''))
+            self.discord_title.setText(m.get('discord_title', ''))
             self.icon.setCurrentIndex(max(0, self.icon.findData(m['icon'])))
             self.hotkey.setCurrentText(m['hotkey'])
         else:
@@ -313,7 +368,7 @@ class Editor(QDialog):
         if idx < 0:
             return
         self.items[idx] = {'name': self.name.text(), 'command': self.command.text(),
-                           'icon': self.icon.currentData(), 'hotkey': self.hotkey.currentText()}
+                           'icon': self.icon.currentData(), 'hotkey': self.hotkey.currentText(), 'discord_channel': self.discord_channel.text(), 'discord_title': self.discord_title.text()}
         self.list.item(idx).setText(f"{self.items[idx]['icon']} {self.items[idx]['name']}")
 
     def add(self):
@@ -446,9 +501,13 @@ class Bar(QWidget):
 
     def activate(self, idx, from_hotkey):
         try:
-            send_chat(self.data['macros'][idx]['command'], from_hotkey)
+            item = self.data['macros'][idx]
+            if item.get('discord_channel'):
+                send_discord(item, from_hotkey)
+            else:
+                send_chat(item['command'], from_hotkey)
         except Exception as exc:
-            if not from_hotkey:
+            if not from_hotkey or self.data['macros'][idx].get('discord_channel'):
                 QMessageBox.warning(self, 'Chat macro', str(exc))
 
     def configure(self):
