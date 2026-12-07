@@ -1,0 +1,26 @@
+name: Currency API integration smoke test
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'currency_engine.py'
+      - 'currency_flipper.py'
+      - 'test_currency_engine.py'
+      - 'currency_source_smoke.py'
+      - '.github/workflows/currency-api-smoke.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Run calculation regression tests
+        run: python -m unittest -v test_currency_engine
+      - name: Verify actual current public market data
+        run: python currency_source_smoke.py
