@@ -295,7 +295,7 @@ class Editor(QDialog):
     def __init__(self, data, parent=None):
         super().__init__(parent)
         self.setWindowTitle('Yogiz Chat Macros')
-        self.setMinimumSize(490, 390)
+        self.setMinimumSize(760, 540)
         self.setStyleSheet('QDialog{background:#202020;color:white;} QLabel,QCheckBox{color:white;} '
             'QLineEdit,QListWidget,QComboBox{background:#303030;color:white;border:1px solid #666;padding:4px;} '
             'QComboBox QAbstractItemView{background:#303030;color:#ffffff;selection-background-color:#555555;selection-color:#ffffff;border:1px solid #666;} '
@@ -311,17 +311,20 @@ class Editor(QDialog):
         self.list = QListWidget(); left.addWidget(self.list)
         add = QPushButton('+ Add'); delete = QPushButton('Remove')
         left.addWidget(add); left.addWidget(delete)
-        form = QFormLayout(); row.addLayout(form, 2)
+        form = QFormLayout(); row.addLayout(form, 3)
+        form.setRowWrapPolicy(QFormLayout.WrapAllRows)
+        form.setVerticalSpacing(6)
         self.name = QLineEdit(); self.command = QPlainTextEdit()
-        self.command.setMaximumHeight(110)
-        self.command.setPlaceholderText('/hideout or another single chat line')
+        self.command.setMinimumHeight(100)
+        self.command.setMaximumHeight(150)
+        self.command.setPlaceholderText('Enter your Discord message or POE2 chat command here')
         self.icon = QComboBox()
         for emoji, name in ICONS:
             self.icon.addItem(f'{emoji}  {name}', emoji)
         self.hotkey = QComboBox()
         self.hotkey.addItems(HOTKEYS)
         form.addRow('Label', self.name)
-        form.addRow('Chat command', self.command)
+        form.addRow('Message / Chat Command', self.command)
         self.discord_channel = QLineEdit()
         self.discord_channel.setPlaceholderText('https://discord.com/channels/server/channel')
         self.discord_title = QLineEdit()
