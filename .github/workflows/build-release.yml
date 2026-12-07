@@ -81,9 +81,9 @@ jobs:
         if: env.SKIP_BUILD != 'true'
         shell: pwsh
         run: |
-          python -m unittest test_currency_engine test_whisper_control test_weapon_dps
+          python -m unittest test_currency_engine test_whisper_control test_weapon_dps test_act_decoder
           if ($LASTEXITCODE -ne 0) { throw 'Currency engine tests failed' }
-          python -m py_compile weapon_dps.py whisper_control.py currency_engine.py currency_flipper.py overlay_v29.pyw campaign.py chat_macros.py log_discovery.py source_checks.py twitch_player_v11.pyw updater.py
+          python -m py_compile weapon_dps.py whisper_control.py currency_engine.py currency_flipper.py act_decoder.py act_decoder_core.py overlay_v29.pyw campaign.py chat_macros.py log_discovery.py source_checks.py twitch_player_v11.pyw updater.py
           if ($LASTEXITCODE -ne 0) { throw 'Python syntax validation failed' }
           python -m py_compile price-engine/patch_upstream.py
           if ($LASTEXITCODE -ne 0) { throw 'Price engine patch syntax failed' }
@@ -94,6 +94,35 @@ jobs:
         if: env.SKIP_BUILD != 'true'
         shell: pwsh
         run: ./price-engine/build.ps1
+      - name: Bundle pinned MIT Act Decoder layouts
+        if: env.SKIP_BUILD != 'true'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $manifest = Get-Content -LiteralPath 'act_decoder_manifest.json' -Raw | ConvertFrom-Json
+          $revision = [string]$manifest.source_commit
+          if ($revision -notmatch '^[0-9a-f]{40}$') { throw 'Invalid Act Decoder source revision' }
+          # Exile-UI intentionally excludes act-decoder assets from GitHub source ZIP
+          # via .gitattributes export-ignore. Fetch pinned Git blobs with sparse Git.
+          $checkout = Join-Path $env:RUNNER_TEMP 'exile-ui-pinned'
+          git clone --filter=blob:none --depth=1 --no-checkout https://github.com/Lailloken/Exile-UI.git $checkout
+          if ($LASTEXITCODE -ne 0) { throw 'Cannot clone Exile-UI source' }
+          git -C $checkout sparse-checkout init --cone
+          if ($LASTEXITCODE -ne 0) { throw 'Cannot initialize sparse checkout' }
+          git -C $checkout sparse-checkout set 'img/GUI/act-decoder/zones 2'
+          if ($LASTEXITCODE -ne 0) { throw 'Cannot select PoE2 layout directory' }
+          git -C $checkout fetch --depth=1 origin $revision
+          if ($LASTEXITCODE -ne 0) { throw 'Cannot fetch pinned layout commit' }
+          git -C $checkout checkout --detach $revision
+          if ($LASTEXITCODE -ne 0) { throw 'Cannot check out pinned layout commit' }
+          $source = Join-Path $checkout 'img/GUI/act-decoder/zones 2'
+          if (!(Test-Path -LiteralPath $source)) { throw 'Upstream PoE2 layout folder missing' }
+          New-Item -ItemType Directory -Path 'act_decoder_assets' -Force | Out-Null
+          Copy-Item -Path (Join-Path $source '*.jpg') -Destination 'act_decoder_assets' -Force
+          $expected = @($manifest.zones.PSObject.Properties | ForEach-Object { $_.Value.files } | ForEach-Object { $_ })
+          $missing = @($expected | Where-Object { !(Test-Path -LiteralPath (Join-Path 'act_decoder_assets' $_)) })
+          if ($missing.Count -gt 0 -or $expected.Count -lt 300) { throw "Act Decoder layouts incomplete: expected $($expected.Count), missing $($missing.Count)" }
+          Write-Host "Bundled $($expected.Count) Act Decoder layouts from pinned upstream revision."
       - name: Build installer
         if: env.SKIP_BUILD != 'true'
         shell: pwsh
@@ -101,7 +130,7 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $pin = Get-Content -LiteralPath 'price-engine-pin.json' -Raw | ConvertFrom-Json
           $engineArchive = "price-engine-$($pin.tag)-$($pin.commit.Substring(0,8))-y3.zip"
-          $files = @('currency_engine.py','currency_flipper.py','whisper_control.py','weapon_dps.py','campaign.json','campaign.py','chat_macros.py','install.ps1','log_discovery.py','overlay_v29.pyw','poe2.ico','source_checks.py','twitch_player_v11.pyw','ui.ps1','updater.py','README.txt','trade-extension','price-engine-pin.json',$engineArchive)
+          $files = @('currency_engine.py','currency_flipper.py','act_decoder.py','act_decoder_core.py','act_decoder_manifest.json','ACT_DECODER_LICENSE.md','act_decoder_assets','whisper_control.py','weapon_dps.py','campaign.json','campaign.py','chat_macros.py','install.ps1','log_discovery.py','overlay_v29.pyw','poe2.ico','source_checks.py','twitch_player_v11.pyw','ui.ps1','updater.py','README.txt','trade-extension','price-engine-pin.json',$engineArchive)
           foreach ($file in $files) { if (!(Test-Path -LiteralPath $file)) { throw "Missing payload file: $file" } }
           Compress-Archive -Path $files -DestinationPath payload.zip -Force
           $env:GOOS = 'windows'

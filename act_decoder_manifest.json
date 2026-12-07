@@ -1,0 +1,738 @@
+{
+  "source": "https://github.com/Lailloken/Exile-UI",
+  "license": "MIT, copyright (c) 2022 Lailloken",
+  "source_commit": "9fe2da26020e78b037664b89aa0c32963ebaa95a",
+  "zones": {
+    "g1_11": {
+      "name": "hunting grounds",
+      "files": [
+        "g1_11 1.jpg",
+        "g1_11 2.jpg"
+      ]
+    },
+    "g1_12": {
+      "name": "freythorn",
+      "files": [
+        "g1_12 1.jpg",
+        "g1_12 2.jpg"
+      ]
+    },
+    "g1_13_1": {
+      "name": "ogham farmlands",
+      "files": [
+        "g1_13_1 1.jpg",
+        "g1_13_1 1_1.jpg",
+        "g1_13_1 2.jpg",
+        "g1_13_1 2_1.jpg",
+        "g1_13_1 2_1_1.jpg",
+        "g1_13_1 2_1_2.jpg",
+        "g1_13_1 2_1_3.jpg",
+        "g1_13_1 2_2.jpg",
+        "g1_13_1 2_2_1.jpg",
+        "g1_13_1 2_2_2.jpg",
+        "g1_13_1 2_3.jpg",
+        "g1_13_1 2_3_1.jpg",
+        "g1_13_1 2_3_2.jpg",
+        "g1_13_1 x.jpg"
+      ]
+    },
+    "g1_13_2": {
+      "name": "ogham village",
+      "files": [
+        "g1_13_2 1.jpg",
+        "g1_13_2 1_1.jpg",
+        "g1_13_2 1_1_1.jpg",
+        "g1_13_2 1_2.jpg",
+        "g1_13_2 1_2_1.jpg",
+        "g1_13_2 1_2_2.jpg",
+        "g1_13_2 1_2_3.jpg",
+        "g1_13_2 2.jpg",
+        "g1_13_2 2_1.jpg",
+        "g1_13_2 2_2.jpg",
+        "g1_13_2 2_3.jpg"
+      ]
+    },
+    "g1_14": {
+      "name": "manor ramparts",
+      "files": [
+        "g1_14 1.jpg",
+        "g1_14 1_1.jpg",
+        "g1_14 2.jpg",
+        "g1_14 2_1.jpg",
+        "g1_14 3.jpg",
+        "g1_14 3_1.jpg",
+        "g1_14 4.jpg",
+        "g1_14 4_1.jpg"
+      ]
+    },
+    "g1_15": {
+      "name": "ogham manor",
+      "files": [
+        "g1_15 1.jpg",
+        "g1_15 1_1.jpg",
+        "g1_15 1_1_1.jpg",
+        "g1_15 1_1_1_1.jpg",
+        "g1_15 2.jpg",
+        "g1_15 2_1.jpg",
+        "g1_15 2_1_1.jpg",
+        "g1_15 2_1_1_1.jpg",
+        "g1_15 3.jpg",
+        "g1_15 3_1.jpg",
+        "g1_15 3_1_1.jpg",
+        "g1_15 3_1_1_1.jpg",
+        "g1_15 x_x.jpg"
+      ]
+    },
+    "g1_2": {
+      "name": "clearfell",
+      "files": [
+        "g1_2 1.jpg",
+        "g1_2 1_1.jpg",
+        "g1_2 2.jpg",
+        "g1_2 2_1.jpg",
+        "g1_2 3.jpg",
+        "g1_2 3_1.jpg",
+        "g1_2 3_2.jpg",
+        "g1_2 3_3.jpg"
+      ]
+    },
+    "g1_3": {
+      "name": "mud burrow",
+      "files": [
+        "g1_3 1.jpg",
+        "g1_3 2.jpg"
+      ]
+    },
+    "g1_4": {
+      "name": "grelwood",
+      "files": [
+        "g1_4 1.jpg",
+        "g1_4 2.jpg",
+        "g1_4 3.jpg"
+      ]
+    },
+    "g1_5": {
+      "name": "red vale",
+      "files": [
+        "g1_5 1.jpg",
+        "g1_5 1_1.jpg",
+        "g1_5 1_1_1.jpg",
+        "g1_5 1_2.jpg",
+        "g1_5 1_2_1.jpg",
+        "g1_5 1_3.jpg",
+        "g1_5 1_3_1.jpg",
+        "g1_5 1_4.jpg",
+        "g1_5 1_4_1.jpg",
+        "g1_5 1_5.jpg",
+        "g1_5 1_5_1.jpg",
+        "g1_5 1_6.jpg",
+        "g1_5 1_6_1.jpg",
+        "g1_5 1_7.jpg",
+        "g1_5 1_7_1.jpg",
+        "g1_5 1_8.jpg",
+        "g1_5 1_8_1.jpg"
+      ]
+    },
+    "g1_6": {
+      "name": "grim tangle",
+      "files": [
+        "g1_6 1.jpg",
+        "g1_6 1_1.jpg",
+        "g1_6 1_1_1.jpg",
+        "g1_6 1_1_2.jpg",
+        "g1_6 1_2.jpg",
+        "g1_6 1_2_1.jpg",
+        "g1_6 1_2_2.jpg"
+      ]
+    },
+    "g1_7": {
+      "name": "cemetery of eternals",
+      "files": [
+        "g1_7 1.jpg",
+        "g1_7 2.jpg",
+        "g1_7 3.jpg"
+      ]
+    },
+    "g1_8": {
+      "name": "mausoleum of praetor",
+      "files": [
+        "g1_8 1.jpg",
+        "g1_8 1_1.jpg",
+        "g1_8 1_2.jpg",
+        "g1_8 2.jpg",
+        "g1_8 2_1.jpg",
+        "g1_8 3.jpg",
+        "g1_8 3_1.jpg",
+        "g1_8 3_2.jpg",
+        "g1_8 4.jpg",
+        "g1_8 4_1.jpg",
+        "g1_8 5.jpg",
+        "g1_8 5_1.jpg",
+        "g1_8 5_2.jpg",
+        "g1_8 x.jpg",
+        "g1_8 x_x.jpg"
+      ]
+    },
+    "g1_9": {
+      "name": "tomb of consort",
+      "files": [
+        "g1_9 1.jpg",
+        "g1_9 1_1.jpg",
+        "g1_9 1_2.jpg",
+        "g1_9 1_3.jpg"
+      ]
+    },
+    "g2_1": {
+      "name": "vastiri outskirts",
+      "files": [
+        "g2_1 1.jpg",
+        "g2_1 1_1.jpg",
+        "g2_1 1_2.jpg",
+        "g2_1 1_3.jpg"
+      ]
+    },
+    "g2_10_1": {
+      "name": "mawdun quarry",
+      "files": [
+        "g2_10_1 1.jpg",
+        "g2_10_1 2.jpg"
+      ]
+    },
+    "g2_10_2": {
+      "name": "mawdun mine",
+      "files": [
+        "g2_10_2 1.jpg",
+        "g2_10_2 2.jpg",
+        "g2_10_2 3.jpg"
+      ]
+    },
+    "g2_12_1": {
+      "name": "g2_12_1",
+      "files": [
+        "g2_12_1 1.jpg"
+      ]
+    },
+    "g2_12_2": {
+      "name": "g2_12_2",
+      "files": [
+        "g2_12_2 1.jpg"
+      ]
+    },
+    "g2_2": {
+      "name": "traitor's passage",
+      "files": [
+        "g2_2 1.jpg",
+        "g2_2 1_1.jpg",
+        "g2_2 2.jpg",
+        "g2_2 2_1.jpg",
+        "g2_2 3.jpg",
+        "g2_2 3_1.jpg",
+        "g2_2 4.jpg",
+        "g2_2 4_1.jpg",
+        "g2_2 4_2.jpg"
+      ]
+    },
+    "g2_3": {
+      "name": "halani gates",
+      "files": [
+        "g2_3 1.jpg"
+      ]
+    },
+    "g2_4_1": {
+      "name": "keth",
+      "files": [
+        "g2_4_1 1.jpg",
+        "g2_4_1 1_1.jpg"
+      ]
+    },
+    "g2_4_2": {
+      "name": "lost city",
+      "files": [
+        "g2_4_2 1.jpg",
+        "g2_4_2 1_1.jpg"
+      ]
+    },
+    "g2_4_3": {
+      "name": "buried shrines",
+      "files": [
+        "g2_4_3 1.jpg",
+        "g2_4_3 1_1.jpg",
+        "g2_4_3 1_2.jpg",
+        "g2_4_3 2.jpg",
+        "g2_4_3 2_1.jpg",
+        "g2_4_3 3.jpg",
+        "g2_4_3 3_1.jpg",
+        "g2_4_3 3_2.jpg",
+        "g2_4_3 4.jpg",
+        "g2_4_3 4_1.jpg",
+        "g2_4_3 4_2.jpg"
+      ]
+    },
+    "g2_5_1": {
+      "name": "mastodon badlands",
+      "files": [
+        "g2_5_1 1.jpg",
+        "g2_5_1 2.jpg"
+      ]
+    },
+    "g2_5_2": {
+      "name": "bone pits",
+      "files": [
+        "g2_5_2 1.jpg",
+        "g2_5_2 1_1.jpg",
+        "g2_5_2 1_2.jpg",
+        "g2_5_2 x_x.jpg"
+      ]
+    },
+    "g2_6": {
+      "name": "valley of the titans",
+      "files": [
+        "g2_6 1.jpg",
+        "g2_6 1_1.jpg",
+        "g2_6 1_1_1.jpg",
+        "g2_6 1_1_1_1.jpg",
+        "g2_6 1_1_2.jpg",
+        "g2_6 1_1_2_1.jpg",
+        "g2_6 1_1_3.jpg",
+        "g2_6 1_1_3_1.jpg",
+        "g2_6 1_2.jpg",
+        "g2_6 1_2_1.jpg",
+        "g2_6 1_2_1_1.jpg",
+        "g2_6 1_2_2.jpg",
+        "g2_6 1_2_2_1.jpg",
+        "g2_6 1_2_3.jpg",
+        "g2_6 1_2_3_1.jpg",
+        "g2_6 2.jpg",
+        "g2_6 2_1.jpg",
+        "g2_6 2_1_1.jpg",
+        "g2_6 2_1_1_1.jpg",
+        "g2_6 2_1_2.jpg",
+        "g2_6 2_1_2_1.jpg",
+        "g2_6 2_1_3.jpg",
+        "g2_6 2_1_3_1.jpg",
+        "g2_6 2_2.jpg",
+        "g2_6 2_2_1.jpg",
+        "g2_6 2_2_1_1.jpg",
+        "g2_6 2_2_2.jpg",
+        "g2_6 2_2_2_1.jpg",
+        "g2_6 2_2_3.jpg",
+        "g2_6 2_2_3_1.jpg"
+      ]
+    },
+    "g2_7": {
+      "name": "titan grotto",
+      "files": [
+        "g2_7 1.jpg",
+        "g2_7 2.jpg"
+      ]
+    },
+    "g2_8": {
+      "name": "deshar",
+      "files": [
+        "g2_8 1.jpg",
+        "g2_8 1_1.jpg",
+        "g2_8 1_2.jpg",
+        "g2_8 x_x.jpg"
+      ]
+    },
+    "g2_9_1": {
+      "name": "path of mourning",
+      "files": [
+        "g2_9_1 1.jpg",
+        "g2_9_1 2.jpg"
+      ]
+    },
+    "g2_9_2": {
+      "name": "spires of deshar",
+      "files": [
+        "g2_9_2 1.jpg",
+        "g2_9_2 2.jpg",
+        "g2_9_2 3.jpg"
+      ]
+    },
+    "g3_1": {
+      "name": "sandswept marsh",
+      "files": [
+        "g3_1 1.jpg",
+        "g3_1 1_1.jpg",
+        "g3_1 1_2.jpg",
+        "g3_1 x_x.jpg"
+      ]
+    },
+    "g3_11": {
+      "name": "apex of filth",
+      "files": [
+        "g3_11 1.jpg",
+        "g3_11 1_1.jpg",
+        "g3_11 2.jpg",
+        "g3_11 2_1.jpg",
+        "g3_11 x_x.jpg"
+      ]
+    },
+    "g3_12": {
+      "name": "temple of kopec",
+      "files": [
+        "g3_12 1.jpg",
+        "g3_12 2.jpg"
+      ]
+    },
+    "g3_14": {
+      "name": "utzaal",
+      "files": [
+        "g3_14 1.jpg",
+        "g3_14 2.jpg"
+      ]
+    },
+    "g3_16": {
+      "name": "aggorat",
+      "files": [
+        "g3_16 1.jpg",
+        "g3_16 2.jpg",
+        "g3_16 x.jpg"
+      ]
+    },
+    "g3_17": {
+      "name": "black chambers",
+      "files": [
+        "g3_17 1.jpg"
+      ]
+    },
+    "g3_2_1": {
+      "name": "infested barrens",
+      "files": [
+        "g3_2_1 1.jpg",
+        "g3_2_1 2.jpg",
+        "g3_2_1 x.jpg"
+      ]
+    },
+    "g3_3": {
+      "name": "jungle ruins",
+      "files": [
+        "g3_3 1.jpg",
+        "g3_3 1_1.jpg",
+        "g3_3 1_1_1.jpg",
+        "g3_3 1_1_1_1.jpg",
+        "g3_3 1_1_2.jpg",
+        "g3_3 1_1_2_1.jpg",
+        "g3_3 1_1_2_2.jpg",
+        "g3_3 1_1_3.jpg",
+        "g3_3 1_1_3_1.jpg",
+        "g3_3 1_1_4.jpg",
+        "g3_3 1_1_4_1.jpg",
+        "g3_3 2.jpg",
+        "g3_3 2_1.jpg",
+        "g3_3 2_1_1.jpg",
+        "g3_3 2_1_1_1.jpg",
+        "g3_3 2_1_2.jpg",
+        "g3_3 2_1_2_1.jpg",
+        "g3_3 2_1_3.jpg",
+        "g3_3 2_1_3_1.jpg",
+        "g3_3 2_2.jpg",
+        "g3_3 2_2_1.jpg",
+        "g3_3 2_2_1_1.jpg",
+        "g3_3 2_2_1_2.jpg",
+        "g3_3 2_2_2.jpg",
+        "g3_3 2_2_2_1.jpg",
+        "g3_3 x_x_x_x.jpg"
+      ]
+    },
+    "g3_4": {
+      "name": "venom crypts",
+      "files": [
+        "g3_4 1.jpg",
+        "g3_4 2.jpg",
+        "g3_4 3.jpg"
+      ]
+    },
+    "g3_5": {
+      "name": "chimeral wetlands",
+      "files": [
+        "g3_5 1.jpg",
+        "g3_5 2.jpg",
+        "g3_5 3.jpg"
+      ]
+    },
+    "g3_6_1": {
+      "name": "jiquani's machinarium",
+      "files": [
+        "g3_6_1 1.jpg",
+        "g3_6_1 2.jpg"
+      ]
+    },
+    "g3_6_2": {
+      "name": "jiquani's sanctum",
+      "files": [
+        "g3_6_2 1.jpg"
+      ]
+    },
+    "g3_7": {
+      "name": "azak bog",
+      "files": [
+        "g3_7 1.jpg",
+        "g3_7 2.jpg"
+      ]
+    },
+    "g3_8": {
+      "name": "drowned city",
+      "files": [
+        "g3_8 1.jpg",
+        "g3_8 1_1.jpg",
+        "g3_8 x.jpg",
+        "g3_8 x_x.jpg"
+      ]
+    },
+    "g3_9": {
+      "name": "molten vault",
+      "files": [
+        "g3_9 1.jpg"
+      ]
+    },
+    "g4_10": {
+      "name": "the excavation",
+      "files": [
+        "g4_10 1.jpg",
+        "g4_10 2.jpg",
+        "g4_10 3.jpg"
+      ]
+    },
+    "g4_11_1b": {
+      "name": "ngakanu (hostile)",
+      "files": [
+        "g4_11_1b 1.jpg",
+        "g4_11_1b 2.jpg"
+      ]
+    },
+    "g4_11_2": {
+      "name": "heart of the tribe",
+      "files": [
+        "g4_11_2 1.jpg",
+        "g4_11_2 1_1.jpg",
+        "g4_11_2 2.jpg",
+        "g4_11_2 2_1.jpg",
+        "g4_11_2 3.jpg",
+        "g4_11_2 3_1.jpg"
+      ]
+    },
+    "g4_1_1": {
+      "name": "isle of kin",
+      "files": [
+        "g4_1_1 1.jpg",
+        "g4_1_1 2.jpg",
+        "g4_1_1 3.jpg"
+      ]
+    },
+    "g4_1_2": {
+      "name": "volcanic warrens",
+      "files": [
+        "g4_1_2 1.jpg",
+        "g4_1_2 2.jpg",
+        "g4_1_2 3.jpg"
+      ]
+    },
+    "g4_2_1": {
+      "name": "kedge bay",
+      "files": [
+        "g4_2_1 1.jpg"
+      ]
+    },
+    "g4_2_2": {
+      "name": "journey's end",
+      "files": [
+        "g4_2_2 1.jpg",
+        "g4_2_2 2.jpg"
+      ]
+    },
+    "g4_3_1": {
+      "name": "whakapanu island",
+      "files": [
+        "g4_3_1 1.jpg",
+        "g4_3_1 2.jpg",
+        "g4_3_1 3.jpg"
+      ]
+    },
+    "g4_3_2": {
+      "name": "singing caverns",
+      "files": [
+        "g4_3_2 1.jpg",
+        "g4_3_2 2.jpg",
+        "g4_3_2 3.jpg"
+      ]
+    },
+    "g4_4_1": {
+      "name": "eye of hinekora",
+      "files": [
+        "g4_4_1 1.jpg",
+        "g4_4_1 x.jpg"
+      ]
+    },
+    "g4_4_2": {
+      "name": "halls of the dead",
+      "files": [
+        "g4_4_2 1.jpg",
+        "g4_4_2 x.jpg"
+      ]
+    },
+    "g4_5_1": {
+      "name": "abandoned prison",
+      "files": [
+        "g4_5_1 1.jpg",
+        "g4_5_1 1_1.jpg",
+        "g4_5_1 2.jpg",
+        "g4_5_1 2_1.jpg",
+        "g4_5_1 3.jpg",
+        "g4_5_1 3_1.jpg",
+        "g4_5_1 4.jpg",
+        "g4_5_1 4_1.jpg",
+        "g4_5_1 x.jpg",
+        "g4_5_1 x_x.jpg"
+      ]
+    },
+    "g4_5_2": {
+      "name": "solitary confinement",
+      "files": [
+        "g4_5_2 1.jpg"
+      ]
+    },
+    "g4_7": {
+      "name": "shrike island",
+      "files": [
+        "g4_7 1.jpg"
+      ]
+    },
+    "g4_8b": {
+      "name": "arastas (hostile)",
+      "files": [
+        "g4_8b 1.jpg",
+        "g4_8b 1_1.jpg",
+        "g4_8b 1_2.jpg",
+        "g4_8b x.jpg",
+        "g4_8b x_x.jpg"
+      ]
+    },
+    "p1_1": {
+      "name": "scorched farmlands",
+      "files": [
+        "p1_1 1.jpg",
+        "p1_1 x.jpg"
+      ]
+    },
+    "p1_2": {
+      "name": "stones of serle",
+      "files": [
+        "p1_2 1.jpg"
+      ]
+    },
+    "p1_3": {
+      "name": "the blackwood",
+      "files": [
+        "p1_3 1.jpg"
+      ]
+    },
+    "p1_4": {
+      "name": "holten",
+      "files": [
+        "p1_4 1.jpg",
+        "p1_4 x.jpg"
+      ]
+    },
+    "p1_5": {
+      "name": "wolvenhold",
+      "files": [
+        "p1_5 1.jpg"
+      ]
+    },
+    "p1_6": {
+      "name": "holten estate",
+      "files": [
+        "p1_6 1.jpg",
+        "p1_6 2.jpg",
+        "p1_6 x.jpg"
+      ]
+    },
+    "p2_1": {
+      "name": "khari crossing",
+      "files": [
+        "p2_1 1.jpg",
+        "p2_1 x.jpg"
+      ]
+    },
+    "p2_2": {
+      "name": "pools of khatal",
+      "files": [
+        "p2_2 1.jpg"
+      ]
+    },
+    "p2_3": {
+      "name": "sel khari sanctuary",
+      "files": [
+        "p2_3 1.jpg",
+        "p2_3 x.jpg"
+      ]
+    },
+    "p2_5": {
+      "name": "galai gates",
+      "files": [
+        "p2_5 1.jpg"
+      ]
+    },
+    "p2_6": {
+      "name": "qimah",
+      "files": [
+        "p2_6 1.jpg",
+        "p2_6 x.jpg"
+      ]
+    },
+    "p2_7": {
+      "name": "qimah reservoir",
+      "files": [
+        "p2_7 1.jpg"
+      ]
+    },
+    "p3_1": {
+      "name": "ashen forest",
+      "files": [
+        "p3_1 1.jpg",
+        "p3_1 2.jpg",
+        "p3_1 3.jpg"
+      ]
+    },
+    "p3_2": {
+      "name": "kriar village",
+      "files": [
+        "p3_2 1.jpg"
+      ]
+    },
+    "p3_3": {
+      "name": "glacial tarn",
+      "files": [
+        "p3_3 1.jpg",
+        "p3_3 x.jpg"
+      ]
+    },
+    "p3_4": {
+      "name": "howling caves",
+      "files": [
+        "p3_4 1.jpg"
+      ]
+    },
+    "p3_5": {
+      "name": "kriar peaks",
+      "files": [
+        "p3_5 1.jpg",
+        "p3_5 x.jpg"
+      ]
+    },
+    "p3_6": {
+      "name": "etched ravine",
+      "files": [
+        "p3_6 1.jpg"
+      ]
+    },
+    "p3_7": {
+      "name": "cuachic vault",
+      "files": [
+        "p3_7 1.jpg"
+      ]
+    }
+  }
+}
