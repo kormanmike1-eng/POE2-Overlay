@@ -130,6 +130,31 @@ class CurrencyFlipper(QWidget):
         self.market = QTreeWidget()
         self.market.setHeaderLabels(["Market", "Hourly average", "Traded units"])
         self.tabs.addTab(self.market, "Market")
+        spread = QWidget()
+        form = QVBoxLayout(spread)
+        note = QLabel("Enter current in-game buy and sell order quotes. Hourly averages cannot establish a real bid/ask spread.")
+        note.setWordWrap(True)
+        form.addWidget(note)
+        self.spread_item = QLineEdit()
+        self.spread_item.setPlaceholderText("Currency item name")
+        form.addWidget(self.spread_item)
+        self.spread_fields = []
+        for label in ("Buy: currency paid", "Buy: items received", "Sell: items paid", "Sell: currency received", "Buy stock (items)", "Sell demand (items)"):
+            row = QHBoxLayout()
+            row.addWidget(QLabel(label))
+            field = QSpinBox()
+            field.setRange(0, 1000000000)
+            row.addWidget(field)
+            form.addLayout(row)
+            self.spread_fields.append(field)
+            field.valueChanged.connect(self.calculate_spread)
+        self.spread_result = QLabel("Enter both quotes and available quantities.")
+        self.spread_result.setWordWrap(True)
+        form.addWidget(self.spread_result)
+        form.addStretch()
+        self.tabs.addTab(spread, "Buy/Sell Spread")
+        self.budget.valueChanged.connect(self.calculate_spread)
+        self.currency.currentIndexChanged.connect(self.calculate_spread)
         main.addWidget(self.tabs, 1)
         warning = QLabel(
             "NOT LIVE QUOTES. GGG publishes completed hours, so prices and stock "
@@ -149,6 +174,27 @@ class CurrencyFlipper(QWidget):
         self.timer.timeout.connect(lambda: self.fetch() if self.auto.isChecked() else None)
         self.timer.start(300000)
         QTimer.singleShot(0, self.fetch)
+
+    def calculate_spread(self, *_):
+        from math import gcd
+        buy, received, sold, revenue, stock, demand = [f.value() for f in self.spread_fields]
+        if not all((buy, received, sold, revenue, stock, demand)):
+            self.spread_result.setText("Enter both quotes and available quantities.")
+            return
+        lot = received * sold // gcd(received, sold)
+        cost = lot // received * buy
+        proceeds = lot // sold * revenue
+        batches = min(self.budget.value() // cost, stock // lot, demand // lot)
+        profit = proceeds - cost
+        roi = 100 * profit / cost
+        name = self.currency.currentText()
+        self.spread_result.setText(
+            f"Buy {lot} items for {cost} {name}; sell for {proceeds} {name}.\n"
+            f"Gross ROI: {roi:.2f}% | Profit per lot: {profit:+d} {name}\n"
+            f"Affordable lots: {batches} | Total spend: {batches * cost} {name}\n"
+            f"Estimated total profit: {batches * profit:+d} {name}\n"
+            "Manual quotes only. Gold fees excluded; verify current orders before trading."
+        )
 
     def save(self):
         self.settings["currency_budget"] = self.budget.value()
