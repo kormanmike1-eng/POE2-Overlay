@@ -811,14 +811,32 @@ def sync_game_topmost():
  pid=wintypes.DWORD();u.GetWindowThreadProcessId.argtypes=[wintypes.HWND,ctypes.POINTER(wintypes.DWORD)];u.GetWindowThreadProcessId(fg,ctypes.byref(pid))
  import os
  foreground_title=title.value.strip().lower()
- game=foreground_title=='path of exile 2'
+ game=foreground_title.startswith('path of exile 2')
+ # Identify the game by executable as well as title (Steam and alternate titles).
+ if not game and pid.value:
+  try:
+   k=ctypes.windll.kernel32
+   k.OpenProcess.argtypes=[wintypes.DWORD,wintypes.BOOL,wintypes.DWORD]
+   k.OpenProcess.restype=wintypes.HANDLE
+   k.QueryFullProcessImageNameW.argtypes=[wintypes.HANDLE,wintypes.DWORD,wintypes.LPWSTR,ctypes.POINTER(wintypes.DWORD)]
+   k.CloseHandle.argtypes=[wintypes.HANDLE]
+   handle=k.OpenProcess(0x1000,False,pid.value)
+   if handle:
+    try:
+     path=ctypes.create_unicode_buffer(1024);size=wintypes.DWORD(len(path))
+     if k.QueryFullProcessImageNameW(handle,0,path,ctypes.byref(size)):
+      exe=os.path.basename(path.value).lower()
+      game=exe.startswith('pathofexile') and exe.endswith('.exe')
+    finally:k.CloseHandle(handle)
+  except (OSError,ValueError):pass
  # Keep our visible windows above compatible companion overlays without activating them.
  companion=foreground_title.startswith(('poe overlay','poe2 overlay','path of exile overlay'))
  own=pid.value==os.getpid()
  for widget in app.topLevelWidgets():
   if not widget.isVisible() or widget.isMinimized():continue
   hwnd=int(widget.winId());desired=game or own or companion
-  if getattr(widget,'_game_topmost',None)!=desired:
+  # Reassert while the game is focused: other overlays can change z-order.
+  if desired or getattr(widget,'_game_topmost',None)!=desired:
    if u.SetWindowPos(hwnd,-1 if desired else -2,0,0,0,0,0x0013):widget._game_topmost=desired
 # Hide visible overlay windows when the game exits; restore only those windows.
 class GameVisibility(QObject):
