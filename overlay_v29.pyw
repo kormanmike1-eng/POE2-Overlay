@@ -834,7 +834,7 @@ def sync_game_topmost():
  own=pid.value==os.getpid()
  for widget in app.topLevelWidgets():
   if not widget.isVisible() or widget.isMinimized():continue
-  hwnd=int(widget.winId());desired=game or own or companion
+  hwnd=int(widget.winId());desired=game or own or companion or widget.windowTitle()=='Yogiz Chat Macros'
   # Reassert while the game is focused: other overlays can change z-order.
   if desired or getattr(widget,'_game_topmost',None)!=desired:
    if u.SetWindowPos(hwnd,-1 if desired else -2,0,0,0,0,0x0013):widget._game_topmost=desired
