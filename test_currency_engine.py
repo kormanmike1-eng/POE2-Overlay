@@ -1,7 +1,7 @@
 """Regression checks for conservative official exchange screening."""
 import unittest
 
-from currency_engine import DIV, EX, screen, scout_names
+from currency_engine import DIV, EX, screen, scout_names, reference_rates
 
 ITEM = "Metadata/Items/Test/SomeItem"
 
@@ -61,6 +61,13 @@ class ConservativeCurrencyTests(unittest.TestCase):
         sample = markets()
         sample.append(sample[1])
         self.assertEqual(screen(sample, "League", {ITEM: "Test Item"}, starts=(DIV,), budget=80), [])
+
+    def test_genuine_hourly_base_reference(self):
+        rates = reference_rates(markets(), "League")
+        divine_to_ex = next(r for r in rates if r["have"] == DIV and r["want"] == EX)
+        self.assertGreater(divine_to_ex["average"], 180)
+        self.assertEqual(divine_to_ex["low"], 180)
+        self.assertEqual(divine_to_ex["high"], 200)
 
     def test_wrong_league_rejected(self):
         self.assertEqual(screen(markets(), "Different", {ITEM: "Test Item"}, starts=(DIV,), budget=80), [])
