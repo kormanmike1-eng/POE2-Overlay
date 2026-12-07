@@ -119,37 +119,47 @@ def screen(markets: list[dict], league: str, names: Mapping[str, str], *,
                          in zip(legs, route, route[1:])]
                 if any(rate is None for rate in rates):
                     continue
-                current = budget
-                steps = []
-                for leg, have, want, rate in zip(legs, route, route[1:], rates):
-                    received = floor(current * rate * (1.0 - adverse_buffer) + 1e-10)
-                    available_have = positive(leg.volume.get(have))
-                    available_want = positive(leg.volume.get(want))
-                    minimum_stock = positive(leg.minimum_stock.get(want))
-                    if (received < 1 or available_have is None or available_want is None
-                            or minimum_stock is None
-                            or current > floor(available_have * max_hourly_use)
-                            or received > floor(available_want * max_hourly_use)
-                            or received > floor(minimum_stock * max_minimum_stock_use)):
-                        break
-                    steps.append((have, current, want, received))
-                    current = received
-                if len(steps) != 3:
-                    continue
-                if min(positive(first.volume.get(item)) or 0,
-                       positive(second.volume.get(item)) or 0) < min_item_traded:
-                    continue
-                profit = current - budget
-                roi = profit * 100 / budget
-                if profit <= 0 or roi < min_roi or roi > max_roi:
-                    continue
-                outcomes.append({
-                    "route": route, "steps": steps, "roi": roi,
-                    "profit": profit, "budget": budget,
-                    "item_name": names[item],
-                    "hourly_item_volume": min(int(first.volume[item]), int(second.volume[item])),
-                    "gold_cost": None, "confidence": "historical only",
-                })
+                # Budget is an upper bound, not a requirement to spend it all.
+                # Smaller lots can fit thin markets when the full budget cannot.
+                best = None
+                sizes = set(range(1, min(budget, 60) + 1))
+                sizes.update(max(1, budget * k // 60) for k in range(1, 61))
+                for spend in sorted(sizes):
+                    current = spend
+                    steps = []
+                    for leg, have, want, rate in zip(legs, route, route[1:], rates):
+                        received = floor(current * rate * (1.0 - adverse_buffer) + 1e-10)
+                        available_have = positive(leg.volume.get(have))
+                        available_want = positive(leg.volume.get(want))
+                        minimum_stock = positive(leg.minimum_stock.get(want))
+                        if (received < 1 or available_have is None or available_want is None
+                                or minimum_stock is None
+                                or current > floor(available_have * max_hourly_use)
+                                or received > floor(available_want * max_hourly_use)
+                                or received > floor(minimum_stock * max_minimum_stock_use)):
+                            break
+                        steps.append((have, current, want, received))
+                        current = received
+                    if len(steps) != 3:
+                        continue
+                    if min(positive(first.volume.get(item)) or 0,
+                           positive(second.volume.get(item)) or 0) < min_item_traded:
+                        continue
+                    profit = current - spend
+                    roi = profit * 100 / spend
+                    if profit <= 0 or roi < min_roi or roi > max_roi:
+                        continue
+                    candidate = {
+                        "route": route, "steps": steps, "roi": roi,
+                        "profit": profit, "budget": spend,
+                        "item_name": names[item],
+                        "hourly_item_volume": min(int(first.volume[item]), int(second.volume[item])),
+                        "gold_cost": None, "confidence": "historical only",
+                    }
+                    if best is None or (candidate["profit"], candidate["roi"]) > (best["profit"], best["roi"]):
+                        best = candidate
+                if best is not None:
+                    outcomes.append(best)
     outcomes.sort(key=lambda row: (row["profit"], row["hourly_item_volume"]), reverse=True)
     return outcomes
 
