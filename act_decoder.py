@@ -9,7 +9,7 @@ from pathlib import Path
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QPixmap, QTransform
 from PySide6.QtWidgets import (
-    QWidget, QLabel, QPushButton, QCheckBox, QVBoxLayout, QHBoxLayout,
+    QWidget, QLabel, QPushButton, QVBoxLayout, QHBoxLayout,
     QGridLayout, QScrollArea, QFrame,
 )
 
@@ -63,10 +63,6 @@ class ActDecoder(QWidget):
         self.title = QLabel("Waiting for POE2 campaign zone...")
         self.title.setWordWrap(True)
         toolbar.addWidget(self.title, 1)
-        self.auto = QCheckBox("Auto show")
-        self.auto.setChecked(bool(owner.s.get("act_decoder_auto", True)))
-        self.auto.toggled.connect(self.save_auto)
-        toolbar.addWidget(self.auto)
         log_button = QPushButton("Select Client.txt")
         log_button.clicked.connect(self.select_log)
         toolbar.addWidget(log_button)
@@ -106,10 +102,6 @@ class ActDecoder(QWidget):
         QTimer.singleShot(1500, self.poll)
         self.render()
 
-    def save_auto(self, value):
-        self.owner.s["act_decoder_auto"] = bool(value)
-        self.owner.save()
-
     def set_enabled(self, enabled):
         self.enabled = bool(enabled)
         if not self.enabled:
@@ -142,15 +134,15 @@ class ActDecoder(QWidget):
         self.angle = 0
         self.mirrored = False
         self.render()
-        if current and self.auto.isChecked():
-            self.show()
-        elif not current:
-            self.hide()
 
     def toggle(self):
         if not self.enabled:
             return
-        self.hide() if self.isVisible() else self.show()
+        if self.isVisible():
+            self.hide()
+        else:
+            self.poll()
+            self.show()
 
     def go_back(self):
         if self.selected:
