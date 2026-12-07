@@ -1,159 +1,288 @@
-import json,time,urllib.request,urllib.parse,threading
-from fractions import Fraction
-from math import lcm, isfinite
+"""Online-only POE2 currency research: official completed GGG exchange hours.
+
+Not live executable quotes. Currency profit excludes gold fees.
+"""
+import json
+import threading
+import time
+import urllib.request
+import urllib.error
+import urllib.parse
+from datetime import datetime, timezone
 from pathlib import Path
-from PySide6.QtCore import Qt,QTimer,Signal
+
+from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtWidgets import *
-from currency_engine import BASE, NAMES, scan
+from currency_engine import BASE_NAMES, screen, scout_names, reference_rates
 
-def scout_graph(pairs):
-    edges={}
-    aliases=dict(zip(('divine','exalted','chaos'),BASE))
-    for p in pairs:
-        try:
-            a,b=p['CurrencyOne'],p['CurrencyTwo']
-            x,y=aliases.get(a['ApiId'],a['ApiId']),aliases.get(b['ApiId'],b['ApiId'])
-            u,v=p['CurrencyOneData'],p['CurrencyTwoData']
-            m,n=int(u['VolumeTraded']),int(v['VolumeTraded'])
-            if min(m,n)<10 or min(float(u['StockValue']),float(v['StockValue']))<=0:continue
-            NAMES[x]=a.get('Text') or x;NAMES[y]=b.get('Text') or y
-            edges[x,y]=(Fraction(n,m),m,n);edges[y,x]=(Fraction(m,n),n,m)
-        except (KeyError,TypeError,ValueError,OverflowError):continue
-    return edges
+ROOT = Path(__file__).resolve().parent
+SETTINGS = ROOT / "currency_settings.json"
+SCOUT = "https://api.poe2scout.com/poe2/Leagues"
+GGG = "https://web.poecdn.com/api/currency-exchange/poe2/"
 
-def name(key):return NAMES.get(key,key)
 
-ROOT=Path(__file__).resolve().parent
-CACHE=ROOT/'currency_scout_snapshot.json'
-SETTINGS=ROOT/'currency_settings.json'
-class ResizeArrow(QLabel):
-    def __init__(self, target):
-        super().__init__('↘',target)
-        self.target=target
-        self.setFixedSize(32,32)
-        self.setAlignment(Qt.AlignCenter)
-        self.setCursor(Qt.SizeFDiagCursor)
-        self.setToolTip('Drag to resize')
-        self.setStyleSheet('background:#333;color:white;font-size:22px;border:1px solid #888;border-radius:4px')
-    def mousePressEvent(self,event):
-        if event.button()==Qt.LeftButton:
-            self.origin=event.globalPosition().toPoint()
-            self.initial=self.target.size()
-            event.accept()
-    def mouseMoveEvent(self,event):
-        if event.buttons() & Qt.LeftButton and hasattr(self,'origin'):
-            delta=event.globalPosition().toPoint()-self.origin
-            self.target.resize(self.initial.width()+delta.x(),self.initial.height()+delta.y())
-            event.accept()
+def get_json(url):
+    request = urllib.request.Request(url, headers={
+        "User-Agent": "Yogiz POE2 Overlay / Currency Research",
+        "Accept": "application/json", "Cache-Control": "no-cache",
+    })
+    with urllib.request.urlopen(request, timeout=20) as response:
+        if "json" not in response.headers.get("Content-Type", "").lower():
+            raise ValueError("Market source returned non-JSON data")
+        return json.load(response)
+
+
+def choose_league(leagues, saved):
+    names = [x["Value"] for x in leagues if isinstance(x, dict) and x.get("Value")]
+    if saved in names:
+        return saved
+    for league in leagues:
+        if not isinstance(league, dict) or not league.get("IsCurrent"):
+            continue
+        name = league.get("Value", "")
+        if name and name.lower() not in ("standard", "hardcore") and not (
+            name.lower().startswith("hc ") or "hardcore" in name.lower()
+            or "ssf" in name.lower()
+        ):
+            return name
+    return next((n for n in names if n.lower() not in ("standard", "hardcore")),
+                names[0] if names else "")
+
+
 class CurrencyFlipper(QWidget):
-    loaded=Signal(object,str)
-    def __init__(self,titlebar):
-        super().__init__(None,Qt.Tool|Qt.WindowStaysOnTopHint|Qt.FramelessWindowHint)
+    fetched = Signal(object, str)
+
+    def __init__(self, titlebar):
+        super().__init__(None, Qt.Tool | Qt.WindowStaysOnTopHint | Qt.FramelessWindowHint)
         self.setAttribute(Qt.WA_TranslucentBackground)
-        self.setWindowTitle('Yogiz POE2 Overlay | Currency Flipper')
-        self.setStyleSheet('QWidget{color:white;background:transparent} QPushButton,QComboBox,QSpinBox,QTreeWidget{background:#252525;color:white} QHeaderView::section{background:#333;color:white}')
-        self.setMinimumSize(480,300);self.resize(1440,880);self.snapshot={};self.busy=False;self.last_request=0
-        try:self.settings=json.loads(SETTINGS.read_text())
-        except Exception:self.settings={}
-        l=QVBoxLayout(self);l.addWidget(titlebar(self,'Yogiz POE2 Overlay | Currency Flipper'))
-        row=QHBoxLayout();l.addLayout(row)
-        self.league=QComboBox();row.addWidget(self.league)
-        self.refresh=QPushButton('Refresh');row.addWidget(self.refresh)
-        self.auto=QCheckBox('Auto refresh');self.auto.setChecked(True);row.addWidget(self.auto)
-        row=QHBoxLayout();l.addLayout(row)
-        self.currency=QComboBox();self.currency.addItems(['All','Divine','Exalted','Chaos']);row.addWidget(self.currency)
-        row.addWidget(QLabel('Budget'));self.budget=QSpinBox();self.budget.setRange(1,1000000);self.budget.setValue(10);row.addWidget(self.budget)
-        row.addWidget(QLabel('Min ROI %'));self.minimum=QSpinBox();self.minimum.setRange(0,1000000);self.minimum.setValue(2);row.addWidget(self.minimum)
-        self.sort=QComboBox();self.sort.addItems(['ROI','Profit (same currency)','Volume']);row.addWidget(self.sort)
-        self.status=QLabel('POE2Scout: waiting');self.status.setWordWrap(True);l.addWidget(self.status)
-        self.rates=QLabel();self.rates.setWordWrap(True);l.addWidget(self.rates)
-        self.tree=QTreeWidget();self.tree.setWordWrap(True);self.tree.setHeaderLabels(['Estimated cycle (not live)','Buffered ROI','Estimated profit','Hourly liquidity']);l.addWidget(self.tree)
-        warning=QLabel('Online historical estimates only. 10% adverse price allowance per leg; no live stock or gold quotes. Gold costs unknown. Verify before trading.');warning.setWordWrap(True);l.addWidget(warning)
-        griprow=QHBoxLayout();griprow.addStretch();griprow.addWidget(ResizeArrow(self));l.addLayout(griprow)
-        self.loaded.connect(self.accept_data);self.refresh.clicked.connect(self.fetch)
-        for control in (self.league,self.currency,self.sort):control.currentIndexChanged.connect(self.calculate)
-        for control in (self.minimum,self.budget):control.valueChanged.connect(self.calculate)
-        self.timer=QTimer(self);self.timer.timeout.connect(lambda:self.fetch() if self.auto.isChecked() else None);self.timer.start(300000)
-        try:self.accept_data(json.loads(CACHE.read_text()),'Cached POE2Scout snapshot')
-        except Exception:pass
-        self.fetch()
+        self.setWindowTitle("Yogiz POE2 Overlay | Currency Flipper")
+        self.setMinimumSize(540, 400)
+        self.resize(1000, 650)
+        self.setStyleSheet(
+            "QWidget{color:white;background:transparent}"
+            "QPushButton,QComboBox,QSpinBox,QTreeWidget{background:#252525;"
+            "color:white;border:1px solid #555;padding:5px}"
+            "QHeaderView::section{background:#333;color:white;padding:5px}"
+        )
+        try:
+            self.settings = json.loads(SETTINGS.read_text())
+            if not isinstance(self.settings, dict):
+                self.settings = {}
+        except (OSError, ValueError):
+            self.settings = {}
+        self.data = {}
+        self.busy = False
+        main = QVBoxLayout(self)
+        main.addWidget(titlebar(self, "Yogiz POE2 Overlay | Currency Flipper"))
+        top = QHBoxLayout()
+        main.addLayout(top)
+        self.league = QComboBox()
+        self.league.addItem("Loading leagues...")
+        top.addWidget(QLabel("League"))
+        top.addWidget(self.league, 1)
+        self.refresh = QPushButton("Refresh")
+        top.addWidget(self.refresh)
+        self.auto = QCheckBox("Auto refresh")
+        self.auto.setChecked(True)
+        top.addWidget(self.auto)
+        controls = QHBoxLayout()
+        main.addLayout(controls)
+        self.currency = QComboBox()
+        for identifier, name in BASE_NAMES.items():
+            self.currency.addItem(name, identifier)
+        controls.addWidget(QLabel("Start"))
+        controls.addWidget(self.currency)
+        self.budget = QSpinBox()
+        self.budget.setRange(1, 1000000)
+        try: self.budget.setValue(int(self.settings.get("currency_budget", 10)))
+        except (TypeError, ValueError): self.budget.setValue(10)
+        controls.addWidget(QLabel("Max spend"))
+        controls.addWidget(self.budget)
+        self.minimum = QSpinBox()
+        self.minimum.setRange(1, 30)
+        self.minimum.setSuffix("%")
+        try: self.minimum.setValue(int(self.settings.get("currency_min_roi", 3)))
+        except (TypeError, ValueError): self.minimum.setValue(3)
+        controls.addWidget(QLabel("Minimum buffered ROI"))
+        controls.addWidget(self.minimum)
+        self.status = QLabel("Fetching official completed hourly exchange history...")
+        self.status.setWordWrap(True)
+        main.addWidget(self.status)
+        self.rates = QLabel("Waiting for official base currency prices...")
+        self.rates.setWordWrap(True)
+        main.addWidget(self.rates)
+        self.tree = QTreeWidget()
+        self.tree.setWordWrap(True)
+        self.tree.setColumnWidth(0, 560)
+        self.tree.setHeaderLabels([
+            "Historical route (not live)", "Buffered ROI",
+            "Estimated gain before gold", "Hourly item volume",
+        ])
+        main.addWidget(self.tree, 1)
+        warning = QLabel(
+            "NOT LIVE QUOTES. GGG publishes completed hours, so prices and stock "
+            "may have changed. Gold fees are NOT included. Verify all three legs "
+            "in the in-game exchange before spending any currency."
+        )
+        warning.setWordWrap(True)
+        main.addWidget(warning)
+        self.fetched.connect(self.accept_data)
+        self.refresh.clicked.connect(self.fetch)
+        self.league.currentIndexChanged.connect(self.change_league)
+        self.currency.currentIndexChanged.connect(self.calculate)
+        self.budget.valueChanged.connect(self.calculate)
+        self.minimum.valueChanged.connect(self.calculate)
+        self.timer = QTimer(self)
+        self.timer.timeout.connect(lambda: self.fetch() if self.auto.isChecked() else None)
+        self.timer.start(300000)
+        QTimer.singleShot(0, self.fetch)
+
+    def save(self):
+        self.settings["currency_budget"] = self.budget.value()
+        self.settings["currency_min_roi"] = self.minimum.value()
+        try:
+            temp = SETTINGS.with_suffix(".tmp")
+            temp.write_text(json.dumps(self.settings))
+            temp.replace(SETTINGS)
+        except OSError:
+            pass
+
+    def change_league(self, *_):
+        selected = self.league.currentText()
+        if selected and selected != "Loading leagues..." and selected != self.data.get("league"):
+            self.settings["league"] = selected
+            self.save()
+            if not self.busy:
+                self.fetch()
+        else:
+            self.calculate()
+
     def fetch(self):
-        if self.busy or time.time()-self.last_request<300:return
-        self.busy=True;self.last_request=time.time();self.refresh.setEnabled(False)
-        selected=self.league.currentText() or self.settings.get('league','Forbidden Rites')
+        if self.busy:
+            return
+        self.busy = True
+        self.refresh.setEnabled(False)
+        selected = self.league.currentText()
+        preferred = selected if selected != "Loading leagues..." else self.settings.get("league", "")
+        self.status.setText("Fetching GGG hourly market data...")
+
         def worker():
             try:
-                def get(url):
-                    req=urllib.request.Request(url,headers={'User-Agent':'Yogiz POE2 Overlay/1.0','Accept':'application/json'})
-                    with urllib.request.urlopen(req,timeout=25) as f:return json.load(f)
-                base='https://api.poe2scout.com/poe2/Leagues'
-                leagues=[x['Value'] for x in get(base)]
-                chosen=selected if selected in leagues else next((x for x in leagues if x!='Standard' and not any(t in x.lower() for t in ('hardcore','ssf'))),leagues[0])
-                url=base+'/'+urllib.parse.quote(chosen,safe='')
-                pairs=get(url+'/SnapshotPairs')
-                if not isinstance(pairs,list) or not scout_graph(pairs):raise ValueError('No liquid market pairs')
-                ninja=get('https://poe.ninja/poe2/api/economy/exchange/current/overview?'+urllib.parse.urlencode({'league':chosen,'type':'Currency'}))
-                data={'pairs':pairs,'league':chosen,'leagues':leagues,'fetched':time.time(),'ninja':ninja}
-                tmp=CACHE.with_suffix('.tmp');tmp.write_text(json.dumps(data));tmp.replace(CACHE)
-                self.loaded.emit(data,'POE2Scout: hourly pair estimates')
-            except Exception as exc:self.loaded.emit({},'POE2Scout unavailable: '+str(exc))
-        threading.Thread(target=worker,daemon=True).start()
-    def accept_data(self,data,status):
-        self.busy=False;self.refresh.setEnabled(True)
-        if not data:self.snapshot={}
-        if data:
-            self.snapshot=data
-            selected=self.league.currentText() or self.settings.get('league','Forbidden Rites')
-            leagues=data['leagues']
-            self.league.blockSignals(True);self.league.clear();self.league.addItems(leagues)
-            default=next((x for x in leagues if x!='Standard' and not any(t in x.lower() for t in ('hardcore','ssf'))),leagues[0] if leagues else '')
-            self.league.setCurrentIndex(leagues.index(selected) if selected in leagues else leagues.index(data['league']));self.league.blockSignals(False)
-        self.status.setText(status+(' | fetched '+time.strftime('%H:%M UTC',time.gmtime(self.snapshot['fetched'])) if 'fetched' in self.snapshot else '')+(' | '+time.strftime('%Y-%m-%d %H:%M UTC',time.gmtime(self.snapshot['hour'])) if 'hour' in self.snapshot else ''))
-        self.calculate()
-    def calculate(self,*_):
-        league=self.league.currentText()
-        if not league:
-            self.tree.clear();self.rates.clear();return
-        self.settings['league']=league
-        try:SETTINGS.write_text(json.dumps(self.settings))
-        except OSError:pass
-        edges=scout_graph(self.snapshot.get('pairs',[])) if self.snapshot.get('league')==league else {}
-        if not edges:
-            self.tree.clear();self.rates.clear();return
-        self.rates.setText(' | '.join(name(a)+' = '+(format(float(edges[a,b][0]),'.3g') if (a,b) in edges else 'N/A')+' '+name(b) for a,b in ((BASE[0],BASE[1]),(BASE[0],BASE[2]),(BASE[1],BASE[2]))))
-        starts=BASE if self.currency.currentIndex()==0 else (BASE[self.currency.currentIndex()-1],)
-        self.tree.clear()
-        if time.time()-self.snapshot.get('fetched',0)>3600:
-            self.tree.addTopLevelItem(QTreeWidgetItem(['Snapshot expired; refresh required']));return
-        ninja=self.snapshot.get('ninja',{})
-        core=ninja.get('core',{})
-        names={x.get('id'):x.get('name','').casefold() for x in core.get('items',[]) if isinstance(x,dict)}
-        values={names.get(x.get('id')):x.get('primaryValue') for x in ninja.get('lines',[]) if isinstance(x,dict)}
-        if core.get('primary') in names:values[names[core['primary']]]=1
-        rows=[]
-        for a in starts:
-            for (x,b),edge in edges.items():
-                if x!=a or b in BASE:continue
-                for c in BASE:
-                    if c==a or (b,c) not in edges or (c,a) not in edges:continue
-                    route=(a,b,c,a);legs=[edges[u,v] for u,v in zip(route,route[1:])]
-                    # Independent reference prices are a sanity check, not live bids.
+                leagues = get_json(SCOUT)
+                if not isinstance(leagues, list) or not leagues:
+                    raise ValueError("League list unavailable")
+                league = choose_league(leagues, preferred)
+                if not league:
+                    raise ValueError("No available league")
+                hour = int(time.time() // 3600 * 3600) - 3600
+                markets = []
+                matched_hour = None
+                for _ in range(4):
                     try:
-                        ref=[float(values[name(k).casefold()]) for k in route]
-                        if any(not isfinite(v) or v<=0 for v in ref):continue
-                    except (KeyError,TypeError,ValueError):continue
-                    if any(not .75<=float(e[0])/(ref[j]/ref[j+1])<=1.25 for j,e in enumerate(legs)):continue
-                    qty=self.budget.value();steps=[]
-                    for rate,volume,outvolume in legs:
-                        received=int(qty*rate*Fraction(9,10))
-                        if qty>volume//20 or received>outvolume//20 or received<=0:break
-                        steps.append((qty,received));qty=received
-                    if len(steps)!=3:continue
-                    profit=qty-self.budget.value();roi=100*profit/self.budget.value()
-                    if profit<=0 or roi<self.minimum.value():continue
-                    rows.append((roi,profit,min(e[1] for e in legs),route,steps))
-        rows.sort(key=lambda r:r[2] if self.sort.currentIndex()==2 else r[1] if self.sort.currentIndex()==1 and len(starts)==1 else r[0],reverse=True)
-        for roi,profit,volume,route,steps in rows[:10]:
-            label=' | '.join(f'{p} {name(a)} → {q} {name(b)}' for (p,q),a,b in zip(steps,route,route[1:]))
-            self.tree.addTopLevelItem(QTreeWidgetItem([label,f'{roi:.1f}%',f'{profit} {name(route[0])}',str(volume)]))
-        if not rows:self.tree.addTopLevelItem(QTreeWidgetItem(['No opportunities pass conservative online filters']))
+                        digest = get_json(GGG + str(hour))
+                    except urllib.error.HTTPError as exc:
+                        if exc.code == 404:
+                            hour -= 3600
+                            continue
+                        raise
+                    if not isinstance(digest, dict) or not isinstance(digest.get("markets"), list):
+                        raise ValueError("GGG exchange format changed")
+                    markets = [m for m in digest["markets"]
+                               if isinstance(m, dict) and m.get("league") == league]
+                    if markets:
+                        matched_hour = hour
+                        break
+                    hour -= 3600
+                if not markets:
+                    raise ValueError("No recent official market history for selected league")
+                pairs = get_json(SCOUT + "/" + urllib.parse.quote(league, safe="") + "/SnapshotPairs")
+                if not isinstance(pairs, list):
+                    raise ValueError("POE2Scout currency metadata unavailable")
+                names = scout_names(pairs)
+                if len(names) < 10:
+                    raise ValueError("Insufficient currency names for official markets")
+                self.fetched.emit({
+                    "league": league, "leagues": leagues, "names": names,
+                    "markets": markets, "hour": matched_hour,
+                }, "Official GGG exchange history; POE2Scout item names")
+            except Exception as error:
+                self.fetched.emit({}, "Market data unavailable: " + str(error))
+
+        threading.Thread(target=worker, daemon=True).start()
+
+    def accept_data(self, data, message):
+        self.busy = False
+        self.refresh.setEnabled(True)
+        self.data = data or {}
+        if data:
+            leagues = [x["Value"] for x in data["leagues"]
+                       if isinstance(x, dict) and x.get("Value")]
+            self.league.blockSignals(True)
+            self.league.clear()
+            self.league.addItems(leagues)
+            self.league.setCurrentIndex(leagues.index(data["league"]))
+            self.league.blockSignals(False)
+            self.settings["league"] = data["league"]
+            self.save()
+            stamp = datetime.fromtimestamp(data["hour"], timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+            hours = (time.time() - data["hour"]) / 3600
+            self.status.setText(
+                f'{message}; {stamp} ({hours:.1f}h old); '
+                f'{len(data["markets"])} books.'
+            )
+        else:
+            self.status.setText(message)
+        self.calculate()
+
+    def calculate(self, *_):
+        self.save()
+        self.tree.clear()
+        data = self.data
+        if not data:
+            self.rates.setText("Official price references unavailable")
+            self.tree.addTopLevelItem(QTreeWidgetItem(["No official data available"]))
+            return
+        if self.league.currentText() != data.get("league"):
+            self.tree.addTopLevelItem(QTreeWidgetItem(["Refreshing selected league..."]))
+            return
+        if time.time() - data["hour"] > 4 * 3600 or time.time() < data["hour"]:
+            self.rates.setText("Market data expired")
+            self.tree.addTopLevelItem(QTreeWidgetItem(["Historical exchange data is stale"]))
+            return
+        refs = reference_rates(data["markets"], data["league"])
+        self.rates.setText("  |  ".join(
+            f'1 {BASE_NAMES[r["have"]]} ≈ {r["average"]:.3g} {BASE_NAMES[r["want"]]} '
+            f'(hourly {r["low"]:.3g}–{r["high"]:.3g})'
+            for r in refs
+        ) or "Base currency rates unavailable")
+        rows = screen(
+            data["markets"], data["league"], data["names"],
+            starts=(self.currency.currentData(),),
+            budget=self.budget.value(), min_roi=self.minimum.value(),
+        )
+        for result in rows[:20]:
+            start, _, middle, _ = result["route"]
+            title = (
+                f'{result["item_name"]} | {BASE_NAMES[start]} → '
+                f'item → {BASE_NAMES[middle]} → {BASE_NAMES[start]}'
+            )
+            parent = QTreeWidgetItem([
+                title, f'{result["roi"]:.1f}%',
+                f'+{result["profit"]} {BASE_NAMES[start]} (spend {result["budget"]})',
+                str(result["hourly_item_volume"]),
+            ])
+            self.tree.addTopLevelItem(parent)
+            for have, spent, want, received in result["steps"]:
+                a = data["names"].get(have, have.rsplit("/", 1)[-1])
+                b = data["names"].get(want, want.rsplit("/", 1)[-1])
+                parent.addChild(QTreeWidgetItem([f"{spent} {a} → {received} {b}"]))
+            parent.addChild(QTreeWidgetItem([
+                "Worst hourly prices plus a further 2% adverse allowance per leg."
+            ]))
+            parent.addChild(QTreeWidgetItem([
+                "No live quotes or gold fee valuation. Verify in-game before trading."
+            ]))
+        if not rows:
+            self.tree.addTopLevelItem(QTreeWidgetItem([
+                "No sufficiently robust historical opportunities at this budget"
+            ]))
