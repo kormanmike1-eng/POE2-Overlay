@@ -38,6 +38,12 @@ class ConservativeCurrencyTests(unittest.TestCase):
         sample[1]["highest_ratio"][EX] = 200
         self.assertEqual(screen(sample, "League", {ITEM: "Test Item"}, starts=(DIV,), budget=80), [])
 
+    def test_budget_is_cap_not_exact_size(self):
+        result = screen(markets(), "League", {ITEM: "Test Item"}, starts=(DIV,), budget=5000)
+        self.assertTrue(result)
+        self.assertLess(result[0]["budget"], 5000)
+        self.assertGreater(result[0]["profit"], 0)
+
     def test_missing_stock_rejected(self):
         sample = markets()
         sample[1]["lowest_stock"][EX] = 0
