@@ -297,7 +297,7 @@ class Editor(QDialog):
         self.setWindowTitle('Yogiz Chat Macros')
         self.setMinimumSize(760, 540)
         self.setStyleSheet('QDialog{background:#202020;color:white;} QLabel,QCheckBox{color:white;} '
-            'QLineEdit,QListWidget,QComboBox{background:#303030;color:white;border:1px solid #666;padding:4px;} '
+            'QPlainTextEdit,QLineEdit,QListWidget,QComboBox{background:#303030;color:white;border:1px solid #666;padding:4px;} '
             'QComboBox QAbstractItemView{background:#303030;color:#ffffff;selection-background-color:#555555;selection-color:#ffffff;border:1px solid #666;} '
             'QPushButton{background:#333;color:white;border:1px solid #555;padding:6px;}')
         self.items = [dict(m) for m in data['macros']]
@@ -315,6 +315,9 @@ class Editor(QDialog):
         form.setRowWrapPolicy(QFormLayout.WrapAllRows)
         form.setVerticalSpacing(6)
         self.name = QLineEdit(); self.command = QPlainTextEdit()
+        self.command.setStyleSheet('QPlainTextEdit { background-color: #303030; color: #ffffff; border: 1px solid #666; padding: 6px; selection-background-color: #555555; }')
+        self.command.viewport().setAutoFillBackground(True)
+        self.command.setFont(QFont('Segoe UI', 10))
         self.command.setMinimumHeight(100)
         self.command.setMaximumHeight(150)
         self.command.setPlaceholderText('Enter your Discord message or POE2 chat command here')
