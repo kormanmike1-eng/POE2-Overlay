@@ -276,13 +276,39 @@ def send_discord(item, from_hotkey=False):
     else:
         # Discord's desktop deep link retains the /channels/ path.
         os.startfile('discord://-/' + item['discord_channel'].split('https://discord.com/', 1)[1])
-    # Prepare a draft rather than submit through an unverified composer.
+    # One user-triggered submission, only while the configured title matches.
     from PySide6.QtWidgets import QApplication
     QApplication.clipboard().setText(item['command'])
     deadline = time.monotonic() + 3
     while time.monotonic() < deadline:
         hwnd = u32.GetForegroundWindow()
         if title_of(hwnd) == item['discord_title']:
+            time.sleep(.35)
+            def check():
+                if u32.GetForegroundWindow() != hwnd or title_of(hwnd) != item['discord_title']:
+                    raise RuntimeError('Discord focus changed; submission stopped.')
+            check()
+            # Release of the triggering shortcut is required before injecting keys.
+            for _ in range(30):
+                if not any(u32.GetAsyncKeyState(vk) & 0x8000 for vk in (0x10, 0x11, 0x12)):
+                    break
+                time.sleep(.05)
+            else:
+                raise RuntimeError('Release modifier keys and retry.')
+            check()
+            _tap(0x1B)
+            check()
+            _send(vk=0x11)
+            try:
+                _tap(0x56)
+            finally:
+                _send(vk=0x11, flags=2)
+            time.sleep(.35)
+            check()
+            _tap(0x0D)
+            time.sleep(.15)
+            if u32.GetForegroundWindow() == hwnd:
+                u32.SetForegroundWindow(game)
             return True
         time.sleep(.1)
     raise RuntimeError(
@@ -336,7 +362,7 @@ class Editor(QDialog):
         form.addRow('Discord window title', self.discord_title)
         form.addRow('Icon', self.icon)
         form.addRow('Keybind', self.hotkey)
-        root.addWidget(QLabel('POE2: sends one chat line. Discord: opens channel and copies message for manual sending.'))
+        root.addWidget(QLabel('POE2: sends one chat line. Discord: experimental one-message submission to configured channel.'))
         buttons = QDialogButtonBox(QDialogButtonBox.Save | QDialogButtonBox.Cancel)
         root.addWidget(buttons)
         buttons.accepted.connect(self.confirm)
