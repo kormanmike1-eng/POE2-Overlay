@@ -6,7 +6,7 @@ import urllib.request
 from pathlib import Path
 from html import unescape
 from PySide6.QtCore import Qt, QTimer, Signal
-from PySide6.QtWidgets import QWidget, QVBoxLayout, QLabel, QPushButton, QScrollArea
+from PySide6.QtWidgets import QWidget, QVBoxLayout, QLabel, QPushButton, QScrollArea, QCheckBox, QApplication
 from act_decoder_core import AreaLogWatcher, logged_area
 
 ROOT = Path(__file__).resolve().parent
@@ -59,6 +59,10 @@ class SpeedrunGuide(QWidget):
         scroll.setWidgetResizable(True)
         scroll.setWidget(self.tasks)
         layout.addWidget(scroll)
+        self.auto = QCheckBox("Auto show in campaign")
+        self.auto.setChecked(bool(owner.s.get("speedrun_auto", False)))
+        self.auto.toggled.connect(self.save_auto)
+        layout.addWidget(self.auto)
         self.sync = QLabel("Qutm campaign data | checking hourly")
         self.sync.setWordWrap(True)
         layout.addWidget(self.sync)
@@ -76,13 +80,24 @@ class SpeedrunGuide(QWidget):
         self.hourly.timeout.connect(self.fetch)
         self.hourly.start(3600000)
         QTimer.singleShot(0, self.fetch)
+    def save_auto(self, enabled):
+        self.owner.s["speedrun_auto"] = bool(enabled)
+        self.owner.save()
+    def fit_content(self):
+        screen = self.screen() or QApplication.primaryScreen()
+        if not screen: return
+        limit = screen.availableGeometry()
+        width = min(440, limit.width())
+        self.tasks.setFixedWidth(max(200, width - 48))
+        height = self.tasks.heightForWidth(self.tasks.width())
+        self.resize(width, min(max(220, height + 180), int(limit.height() * 0.8)))
     def reset(self):
         self.visited.clear()
         self.previous = ""
         self.render()
     def toggle(self):
         if self.isVisible(): self.hide()
-        else: self.poll(); self.show(); self.raise_()
+        else: self.poll(); self.fit_content(); self.show(); self.raise_()
     def poll(self):
         area = self.watcher.poll(self.owner.guide.log)
         if area:
@@ -92,6 +107,7 @@ class SpeedrunGuide(QWidget):
                 self.previous, self.zone = self.zone, key
                 self.visited.add(key)
                 self.render()
+                if self.auto.isChecked(): self.show()
             elif not key and re.match(r"^[a-z]\d+_", area, re.I):
                 self.zone = ""
                 self.render()
@@ -115,6 +131,7 @@ class SpeedrunGuide(QWidget):
                     lines.append("• " + body + ("\n    Reward: " + reward if reward else ""))
             break
         self.tasks.setText("\n\n".join(lines) or "No matching campaign tasks")
+        self.fit_content()
     def fetch(self):
         if self.busy: return
         self.busy = True
