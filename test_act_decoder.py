@@ -9,7 +9,8 @@ class ActDecoderTests(unittest.TestCase):
     def test_generated_zone(self):
         line = '2026/12/06 10:30:00 [DEBUG Client 321] Generating level 15 area "g1_5" with seed 123'
         self.assertEqual(logged_area(line), "g1_5")
-        self.assertIsNone(logged_area("You have entered Red Vale."))
+        self.assertEqual(logged_area("You have entered Red Vale."), "Red Vale")
+        self.assertEqual(resolve_area("The Grelwood", {"g1_4": {"name": "grelwood"}}), "g1_4")
 
     def test_area_alias(self):
         zones = {"g1_5": {}, "g2_8": {}}
