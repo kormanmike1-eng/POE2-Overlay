@@ -207,3 +207,19 @@ def reference_rates(markets: list[dict], league: str):
         except (KeyError, TypeError, ValueError, ZeroDivisionError):
             continue
     return result
+
+
+def validate_reference_routes(rows, names, prices, tolerance=.25):
+    """Compare each observed trade rate against independent reference values."""
+    accepted = []
+    for row in rows:
+        deviations = []
+        for have, spent, want, received in row["steps"]:
+            a = positive(prices.get(names.get(have, "").casefold()))
+            b = positive(prices.get(names.get(want, "").casefold()))
+            if a is None or b is None:
+                break
+            deviations.append(abs((received / spent) / (a / b) - 1))
+        if len(deviations) == len(row["steps"]) and max(deviations) <= tolerance:
+            accepted.append(dict(row, reference_deviation=max(deviations)))
+    return accepted
