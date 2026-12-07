@@ -13,7 +13,7 @@ from pathlib import Path
 
 from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtWidgets import *
-from currency_engine import BASE_NAMES, screen, scout_names, reference_rates
+from currency_engine import BASE_NAMES, screen, scout_names, reference_rates, validate_reference_routes
 
 ROOT = Path(__file__).resolve().parent
 SETTINGS = ROOT / "currency_settings.json"
@@ -205,9 +205,16 @@ class CurrencyFlipper(QWidget):
                 names = scout_names(pairs)
                 if len(names) < 10:
                     raise ValueError("Insufficient currency names for official markets")
+                prices = {}
+                try:
+                    cache = get_json("https://github.com/kormanmike1-eng/POE2-Overlay/releases/download/currency-reference/ninja-reference.json")
+                    if 0 <= time.time() - cache["timestamp"] <= 10800:
+                        prices = cache["leagues"].get(league, {})
+                except Exception:
+                    pass
                 self.fetched.emit({
                     "league": league, "leagues": leagues, "names": names,
-                    "markets": markets, "hour": matched_hour,
+                    "markets": markets, "hour": matched_hour, "prices": prices,
                 }, "Official GGG exchange history; POE2Scout item names")
             except Exception as error:
                 self.fetched.emit({}, "Market data unavailable: " + str(error))
@@ -272,6 +279,12 @@ class CurrencyFlipper(QWidget):
                 min_roi=self.minimum.value(), historical_average=True,
             )
             rows.extend(row for row in leads if row["route"] not in conservative_routes)
+        prices = data.get("prices", {})
+        if prices:
+            rows = validate_reference_routes(rows, data["names"], prices)
+            self.rates.setText(self.rates.text() + " | poe.ninja cross-check active")
+        else:
+            self.rates.setText(self.rates.text() + " | poe.ninja reference unavailable")
         for result in rows[:30]:
             start, _, middle, _ = result["route"]
             title = (
@@ -284,6 +297,8 @@ class CurrencyFlipper(QWidget):
                 str(result["hourly_item_volume"]),
             ])
             self.tree.addTopLevelItem(parent)
+            if "reference_deviation" in result:
+                parent.addChild(QTreeWidgetItem([f'Maximum reference deviation: {result["reference_deviation"]:.1%}']))
             for have, spent, want, received in result["steps"]:
                 a = data["names"].get(have, have.rsplit("/", 1)[-1])
                 b = data["names"].get(want, want.rsplit("/", 1)[-1])
