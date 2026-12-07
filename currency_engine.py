@@ -162,3 +162,32 @@ def scout_names(pairs):
             if isinstance(identifier, str) and identifier and isinstance(name, str) and name.strip():
                 names[identifier] = name.strip()
     return names
+
+
+def reference_rates(markets: list[dict], league: str):
+    """Grounded hourly exchange reference ranges for the three base pairs."""
+    books = build_books(markets, league)
+    pairs = ((DIV, EX), (DIV, CHA), (CHA, EX))
+    result = []
+    for have, want in pairs:
+        book = books.get(frozenset((have, want)))
+        if book is None:
+            continue
+        try:
+            lo = book.pessimistic(have, want)
+            if lo is None:
+                continue
+            bounds = [
+                positive(r[want]) / positive(r[have])
+                for r in book.ranges
+            ]
+            average = positive(book.volume[want]) / positive(book.volume[have])
+            if not (min(bounds) <= average <= max(bounds)):
+                continue
+            result.append({
+                "have": have, "want": want,
+                "average": average, "low": min(bounds), "high": max(bounds),
+            })
+        except (KeyError, TypeError, ValueError, ZeroDivisionError):
+            continue
+    return result
