@@ -96,7 +96,7 @@ class CurrencyFlipper(QWidget):
         self.budget.setRange(1, 1000000)
         try: self.budget.setValue(int(self.settings.get("currency_budget", 10)))
         except (TypeError, ValueError): self.budget.setValue(10)
-        controls.addWidget(QLabel("Budget"))
+        controls.addWidget(QLabel("Max spend"))
         controls.addWidget(self.budget)
         self.minimum = QSpinBox()
         self.minimum.setRange(1, 30)
@@ -268,7 +268,7 @@ class CurrencyFlipper(QWidget):
             )
             parent = QTreeWidgetItem([
                 title, f'{result["roi"]:.1f}%',
-                f'+{result["profit"]} {BASE_NAMES[start]}',
+                f'+{result["profit"]} {BASE_NAMES[start]} (spend {result["budget"]})',
                 str(result["hourly_item_volume"]),
             ])
             self.tree.addTopLevelItem(parent)
