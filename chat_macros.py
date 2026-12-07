@@ -13,8 +13,8 @@ from ctypes import wintypes
 from datetime import datetime
 from pathlib import Path
 
-from PySide6.QtCore import Qt, QObject, Signal, QTimer
-from PySide6.QtGui import QFont
+from PySide6.QtCore import Qt, QObject, Signal, QTimer, QSize
+from PySide6.QtGui import QFont, QIcon, QPixmap
 from PySide6.QtWidgets import (QWidget, QHBoxLayout, QVBoxLayout, QLabel, QToolButton,
     QDialog, QFormLayout, QLineEdit, QComboBox, QPushButton, QListWidget,
     QDialogButtonBox, QMessageBox, QCheckBox, QPlainTextEdit)
@@ -25,7 +25,23 @@ ICONS = [('🏠', 'House'), ('💬', 'Chat'), ('👥', 'Party'), ('✉', 'Whispe
          ('🔔', 'Bell'), ('🛡', 'Shield'), ('📍', 'Pin'), ('🚪', 'Exit'),
          ('⚡', 'Lightning'), ('✦', 'Spark'), ('☑', 'Check'), ('🔧', 'Tools')]
 ICONS += [('💰', 'Currency'), ('💎', 'Gem'), ('🗺', 'Map'), ('🔥', 'Fire'), ('❄', 'Ice'), ('🎯', 'Target'), ('🏆', 'Trophy'), ('🧪', 'Flask'), ('📦', 'Stash'), ('🤝', 'Trade')]
+ART = {"tft":"<circle cx=\"32\" cy=\"32\" r=\"27\" fill=\"#211b17\" stroke=\"#b9904d\" stroke-width=\"3\"/><path d=\"M9 30L14 9 22 20 30 3 37 19 47 8 55 30 48 39 16 39Z\" fill=\"#e28a26\"/><path d=\"M13 27L21 15 27 27 35 12 43 27 51 18 51 33H13Z\" fill=\"#ffd479\"/><rect x=\"8\" y=\"26\" width=\"48\" height=\"22\" rx=\"5\" fill=\"#30281d\"/><text x=\"32\" y=\"42\" font-family=\"Arial\" font-weight=\"bold\" font-size=\"19\" text-anchor=\"middle\" fill=\"#fff4d5\">TFT</text>","mirror":"<path d=\"M32 3L43 10 55 10 54 23 62 32 54 42 55 54 42 54 32 62 22 54 9 54 10 42 2 32 10 22 9 10 22 10Z\" fill=\"#9a7947\" stroke=\"#d5c292\" stroke-width=\"2\"/><ellipse cx=\"32\" cy=\"32\" rx=\"20\" ry=\"24\" fill=\"url(#silver)\" stroke=\"#4b3e36\" stroke-width=\"3\"/><path d=\"M19 40L37 13 44 18 24 48Z\" fill=\"#e5eaff\" opacity=\".65\"/>","divine":"<path d=\"M13 25Q7 10 23 5Q38 -1 49 11L54 25 49 42 38 58 24 57 15 43Z\" fill=\"url(#silver)\" stroke=\"#504a43\" stroke-width=\"2\"/><path d=\"M12 23Q16 6 31 10T51 24M14 17Q28 1 43 13M19 25L28 28 34 25 45 25M19 30L28 31M37 31L46 29M33 29L29 40 36 41M25 46Q33 43 41 46M28 50L37 50\" fill=\"none\" stroke=\"#514b44\" stroke-width=\"3\" stroke-linecap=\"round\"/>","gold":"<g fill=\"#a96b12\" stroke=\"#ffe08a\" stroke-width=\"1.5\"><ellipse cx=\"21\" cy=\"47\" rx=\"17\" ry=\"8\"/><ellipse cx=\"21\" cy=\"41\" rx=\"17\" ry=\"8\"/><ellipse cx=\"21\" cy=\"35\" rx=\"17\" ry=\"8\"/><ellipse cx=\"44\" cy=\"49\" rx=\"16\" ry=\"8\"/><ellipse cx=\"44\" cy=\"43\" rx=\"16\" ry=\"8\"/><ellipse cx=\"38\" cy=\"27\" rx=\"15\" ry=\"9\" transform=\"rotate(-28 38 27)\" fill=\"#e8b33b\"/><ellipse cx=\"21\" cy=\"35\" rx=\"11\" ry=\"4\" fill=\"#e8b33b\"/><ellipse cx=\"44\" cy=\"43\" rx=\"10\" ry=\"4\" fill=\"#e8b33b\"/></g>","boss":"<path d=\"M16 28Q1 20 5 3L22 19 42 19 59 3Q63 20 48 28\" fill=\"#8c7770\" stroke=\"#d6bba0\" stroke-width=\"2\"/><path d=\"M12 31Q12 12 32 13Q52 12 52 31L46 43 43 56 21 56 18 43Z\" fill=\"#b9aaa0\" stroke=\"#5b4845\" stroke-width=\"3\"/><path d=\"M17 29L29 34 25 41 18 38ZM47 29L35 34 39 41 46 38ZM32 39L27 46H37Z\" fill=\"#421919\"/><path d=\"M24 49V55M32 49V56M40 49V55\" stroke=\"#51423b\" stroke-width=\"3\"/>"}
+ICONS += [('tft', 'TFT'), ('mirror', 'Mirror of Kalandra'), ('divine', 'Divine Orb'), ('gold', 'Gold coins'), ('boss', 'Boss skull')]
 ICON_SET = {a for a, _ in ICONS}
+
+
+def macro_icon(key):
+    if key not in ART:
+        return QIcon()
+    svg = '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><defs><linearGradient id="silver" x2="1" y2="1"><stop stop-color="#eee5d7"/><stop offset=".5" stop-color="#9d9da4"/><stop offset="1" stop-color="#514b48"/></linearGradient></defs>' + ART[key] + '</svg>'
+    pix = QPixmap()
+    pix.loadFromData(svg.encode('utf-8'), 'SVG')
+    return QIcon(pix)
+
+
+def macro_label(key, name):
+    return name if key in ART else f'{key} {name}'
+
 DEFAULTS = [
     {'name': 'Hideout', 'command': '/hideout', 'icon': '🏠', 'hotkey': ''},
     {'name': 'Remaining', 'command': '/remaining', 'icon': '💀', 'hotkey': ''},
@@ -349,7 +365,7 @@ class Editor(QDialog):
         self.command.setPlaceholderText('Enter your Discord message or POE2 chat command here')
         self.icon = QComboBox()
         for emoji, name in ICONS:
-            self.icon.addItem(f'{emoji}  {name}', emoji)
+            self.icon.addItem(macro_icon(emoji), macro_label(emoji, name), emoji)
         self.hotkey = QComboBox()
         self.hotkey.addItems(HOTKEYS)
         form.addRow('Label', self.name)
@@ -382,7 +398,8 @@ class Editor(QDialog):
     def populate(self, select=0):
         self.list.clear()
         for m in self.items:
-            self.list.addItem(f"{m['icon']} {m['name']}")
+            self.list.addItem(macro_label(m['icon'], m['name']))
+            self.list.item(self.list.count()-1).setIcon(macro_icon(m['icon']))
         if self.items:
             self.list.setCurrentRow(min(select, len(self.items) - 1))
 
@@ -411,7 +428,8 @@ class Editor(QDialog):
             return
         self.items[idx] = {'name': self.name.text(), 'command': self.command.toPlainText(),
                            'icon': self.icon.currentData(), 'hotkey': self.hotkey.currentText(), 'discord_channel': self.discord_channel.text(), 'discord_title': self.discord_title.text()}
-        self.list.item(idx).setText(f"{self.items[idx]['icon']} {self.items[idx]['name']}")
+        self.list.item(idx).setText(macro_label(self.items[idx]['icon'], self.items[idx]['name']))
+        self.list.item(idx).setIcon(macro_icon(self.items[idx]['icon']))
 
     def add(self):
         if len(self.items) >= 18:
@@ -473,7 +491,11 @@ class Bar(QWidget):
         layout.addWidget(drag)
         for idx, item in enumerate(self.data['macros']):
             btn = QToolButton()
-            btn.setText(item['icon'])
+            if item['icon'] in ART:
+                btn.setIcon(macro_icon(item['icon']))
+                btn.setIconSize(QSize(29, 29))
+            else:
+                btn.setText(item['icon'])
             btn.setFont(QFont('Segoe UI Emoji', 16))
             btn.setFixedSize(37, 37)
             btn.setToolTip(f"{item['name']}\n{item['command']}\n{item['hotkey'] or 'Click only'}")
