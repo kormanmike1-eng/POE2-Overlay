@@ -141,7 +141,7 @@ try {
    }
   }
   if ($true) { # Always synchronize bundled modules, including repair launches.
-  Status 'Copying overlay files...'; foreach ($f in @('act_decoder.py','act_decoder_core.py','act_decoder_manifest.json','ACT_DECODER_LICENSE.md','currency_engine.py','currency_flipper.py','whisper_control.py','weapon_dps.py','overlay_v29.pyw','campaign.py','campaign.json','source_checks.py','log_discovery.py','twitch_player_v11.pyw','chat_macros.py','updater.py','poe2.ico','price-engine-pin.json')) {Copy-Item (Join-Path $Payload $f) $Root -Force}
+  Status 'Copying overlay files...'; foreach ($f in @('speedrun_guide.py','speedrun_guide.json','SPEEDRUN_LICENSE.txt','act_decoder.py','act_decoder_core.py','act_decoder_manifest.json','ACT_DECODER_LICENSE.md','currency_engine.py','currency_flipper.py','whisper_control.py','weapon_dps.py','overlay_v29.pyw','campaign.py','campaign.json','source_checks.py','log_discovery.py','twitch_player_v11.pyw','chat_macros.py','updater.py','poe2.ico','price-engine-pin.json')) {Copy-Item (Join-Path $Payload $f) $Root -Force}
   }
   $decoderAssets=Join-Path $Root 'act_decoder_assets'
   New-Item -ItemType Directory -Path $decoderAssets -Force | Out-Null
@@ -154,7 +154,7 @@ try {
   }
   Push-Location $Root
   try {
-   & $python -c 'import act_decoder, currency_flipper'
+   & $python -c 'import act_decoder, currency_flipper, speedrun_guide'
    if ($LASTEXITCODE -ne 0) {throw 'Installed overlay module import failed'}
   } finally {Pop-Location}
   if (!(Test-Path (Join-Path $Payload 'trade-extension\manifest.json'))) {throw 'Chrome extension missing from installer payload.'}
