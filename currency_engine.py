@@ -81,7 +81,7 @@ def build_books(markets: list[dict], league: str):
 def screen(markets: list[dict], league: str, names: Mapping[str, str], *,
            starts=BASE_IDS, budget=10, min_roi=3.0, adverse_buffer=.02,
            max_hourly_use=.1, max_minimum_stock_use=.5,
-           min_item_traded=20, max_roi=40.0):
+           min_item_traded=20, max_roi=40.0, historical_average=False):
     """Screen whole-unit, closed cycles at the WORST prices actually seen that hour.
 
     Unavailable extremes, ambiguous books, missing stock, or illiquid markets
@@ -117,6 +117,9 @@ def screen(markets: list[dict], league: str, names: Mapping[str, str], *,
                 legs = (first, second, third)
                 rates = [leg.pessimistic(a, b) for leg, a, b
                          in zip(legs, route, route[1:])]
+                if historical_average:
+                    rates = [positive(leg.volume.get(b)) / positive(leg.volume.get(a))
+                             for leg, a, b in zip(legs, route, route[1:])]
                 if any(rate is None for rate in rates):
                     continue
                 # Budget is an upper bound, not a requirement to spend it all.
@@ -133,10 +136,10 @@ def screen(markets: list[dict], league: str, names: Mapping[str, str], *,
                         available_want = positive(leg.volume.get(want))
                         minimum_stock = positive(leg.minimum_stock.get(want))
                         if (received < 1 or available_have is None or available_want is None
-                                or minimum_stock is None
+                                or (not historical_average and minimum_stock is None)
                                 or current > floor(available_have * max_hourly_use)
                                 or received > floor(available_want * max_hourly_use)
-                                or received > floor(minimum_stock * max_minimum_stock_use)):
+                                or (not historical_average and received > floor(minimum_stock * max_minimum_stock_use))):
                             break
                         steps.append((have, current, want, received))
                         current = received
@@ -154,7 +157,7 @@ def screen(markets: list[dict], league: str, names: Mapping[str, str], *,
                         "profit": profit, "budget": spend,
                         "item_name": names[item],
                         "hourly_item_volume": min(int(first.volume[item]), int(second.volume[item])),
-                        "gold_cost": None, "confidence": "historical only",
+                        "gold_cost": None, "confidence": "average-price lead" if historical_average else "buffered historical",
                     }
                     if best is None or (candidate["profit"], candidate["roi"]) > (best["profit"], best["roi"]):
                         best = candidate
