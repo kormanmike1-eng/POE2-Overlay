@@ -13,7 +13,7 @@ from pathlib import Path
 
 from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtWidgets import *
-from currency_engine import BASE_NAMES, screen, scout_names, reference_rates, validate_reference_routes
+from currency_engine import BASE_NAMES, screen, scout_names, reference_rates, validate_reference_routes, research_cycles, build_books
 
 ROOT = Path(__file__).resolve().parent
 SETTINGS = ROOT / "currency_settings.json"
@@ -121,7 +121,16 @@ class CurrencyFlipper(QWidget):
             "Historical route (not live)", "Estimated ROI",
             "Estimated gain before gold", "Hourly item volume",
         ])
-        main.addWidget(self.tree, 1)
+        self.tabs = QTabWidget()
+        self.tabs.addTab(self.tree, "Arbitrage")
+        self.research = QTreeWidget()
+        self.research.setHeaderLabels(["Historical price disagreement", "Gross ROI", "Budget result"])
+        self.research.setColumnWidth(0, 500)
+        self.tabs.addTab(self.research, "Research leads")
+        self.market = QTreeWidget()
+        self.market.setHeaderLabels(["Market", "Hourly average", "Traded units"])
+        self.tabs.addTab(self.market, "Market")
+        main.addWidget(self.tabs, 1)
         warning = QLabel(
             "NOT LIVE QUOTES. GGG publishes completed hours, so prices and stock "
             "may have changed. Gold fees are NOT included. Verify all three legs "
@@ -248,6 +257,8 @@ class CurrencyFlipper(QWidget):
     def calculate(self, *_):
         self.save()
         self.tree.clear()
+        self.research.clear()
+        self.market.clear()
         data = self.data
         if not data:
             self.rates.setText("Official price references unavailable")
@@ -260,6 +271,23 @@ class CurrencyFlipper(QWidget):
             self.rates.setText("Market data expired")
             self.tree.addTopLevelItem(QTreeWidgetItem(["Historical exchange data is stale"]))
             return
+        for book in build_books(data["markets"], data["league"]).values():
+            a, b = book.pair
+            if a in data["names"] and b in data["names"]:
+                self.market.addTopLevelItem(QTreeWidgetItem([
+                    data["names"][a] + " → " + data["names"][b],
+                    f'{book.volume[b]/book.volume[a]:.5g}',
+                    f'{book.volume[a]} / {book.volume[b]}']))
+        for lead in research_cycles(data["markets"], data["league"], data["names"],
+                                    self.currency.currentData(), self.budget.value(), self.minimum.value()):
+            label = " → ".join(data["names"][key] for key in lead["route"])
+            outcome = "Not feasible at budget" if lead["profit"] is None else f'{lead["profit"]:+g} units (buffered)'
+            parent = QTreeWidgetItem([label, f'{lead["gross_roi"]:.1f}%', outcome])
+            self.research.addTopLevelItem(parent)
+            for a, spent, b, received in lead["steps"]:
+                parent.addChild(QTreeWidgetItem([f'{spent} {data["names"][a]} → {received} {data["names"][b]}']))
+        if not self.research.topLevelItemCount():
+            self.research.addTopLevelItem(QTreeWidgetItem(["No historical price disagreements above threshold"]))
         refs = reference_rates(data["markets"], data["league"])
         self.rates.setText("  |  ".join(
             f'1 {BASE_NAMES[r["have"]]} ≈ {r["average"]:.3g} {BASE_NAMES[r["want"]]} '
