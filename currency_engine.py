@@ -58,12 +58,15 @@ def build_books(markets: list[dict], league: str):
             lo, hi = market["lowest_ratio"], market["highest_ratio"]
             if not all(isinstance(v, dict) for v in (volume, stock, lo, hi)):
                 continue
-            if any(positive(volume.get(k)) is None or positive(stock.get(k)) is None
-                   for k in pair):
+            if any(positive(volume.get(k)) is None for k in pair):
+                continue
+            # Zero historical stock is useful for displaying a reference rate,
+            # but will still reject the trade itself during screening.
+            if any(not isfinite(float(stock[k])) or float(stock[k]) < 0 for k in pair):
                 continue
             if any(positive(r.get(k)) is None for r in (lo, hi) for k in pair):
                 continue
-        except (TypeError, KeyError):
+        except (TypeError, KeyError, ValueError, OverflowError):
             continue
         key = frozenset(pair)
         if key in books:
