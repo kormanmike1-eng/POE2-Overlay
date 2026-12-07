@@ -333,6 +333,34 @@ def send_discord(item, from_hotkey=False):
     )
 
 
+class MessageResizeHandle(QLabel):
+    def __init__(self, editor):
+        super().__init__('↕  Drag to resize message box')
+        self.editor = editor
+        self.setAlignment(Qt.AlignCenter)
+        self.setCursor(Qt.SizeVerCursor)
+        self.setFixedHeight(18)
+        self.setStyleSheet('background:#383838;color:#ccc;border:1px solid #555;')
+        self.start = None
+
+    def mousePressEvent(self, event):
+        if event.button() == Qt.LeftButton:
+            self.start = (event.globalPosition().y(), self.editor.height())
+            event.accept()
+
+    def mouseMoveEvent(self, event):
+        if self.start is not None and event.buttons() & Qt.LeftButton:
+            height = max(100, min(650, int(self.start[1] + event.globalPosition().y() - self.start[0])))
+            self.editor.setFixedHeight(height)
+            dialog = self.window()
+            dialog.resize(dialog.width(), max(dialog.height(), dialog.minimumSizeHint().height()))
+            event.accept()
+
+    def mouseReleaseEvent(self, event):
+        self.start = None
+        event.accept()
+
+
 class Editor(QDialog):
     def __init__(self, data, parent=None):
         super().__init__(parent)
@@ -360,8 +388,7 @@ class Editor(QDialog):
         self.command.setStyleSheet('QPlainTextEdit { background-color: #303030; color: #ffffff; border: 1px solid #666; padding: 6px; selection-background-color: #555555; }')
         self.command.viewport().setAutoFillBackground(True)
         self.command.setFont(QFont('Segoe UI', 10))
-        self.command.setMinimumHeight(100)
-        self.command.setMaximumHeight(150)
+        self.command.setFixedHeight(150)
         self.command.setPlaceholderText('Enter your Discord message or POE2 chat command here')
         self.icon = QComboBox()
         for emoji, name in ICONS:
@@ -369,7 +396,13 @@ class Editor(QDialog):
         self.hotkey = QComboBox()
         self.hotkey.addItems(HOTKEYS)
         form.addRow('Label', self.name)
-        form.addRow('Message / Chat Command', self.command)
+        message_panel = QWidget()
+        message_layout = QVBoxLayout(message_panel)
+        message_layout.setContentsMargins(0, 0, 0, 0)
+        message_layout.setSpacing(2)
+        message_layout.addWidget(self.command)
+        message_layout.addWidget(MessageResizeHandle(self.command))
+        form.addRow('Message / Chat Command', message_panel)
         self.discord_channel = QLineEdit()
         self.discord_channel.setPlaceholderText('https://discord.com/channels/server/channel')
         self.discord_title = QLineEdit()
