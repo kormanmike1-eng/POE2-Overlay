@@ -1,5 +1,6 @@
 import json,time,urllib.request,urllib.parse,threading
 from fractions import Fraction
+from math import lcm
 from pathlib import Path
 from PySide6.QtCore import Qt,QTimer,Signal
 from PySide6.QtWidgets import *
@@ -62,14 +63,14 @@ class CurrencyFlipper(QWidget):
         row=QHBoxLayout();l.addLayout(row)
         self.currency=QComboBox();self.currency.addItems(['All','Divine','Exalted','Chaos']);row.addWidget(self.currency)
         row.addWidget(QLabel('Automatic trade size'))
-        row.addWidget(QLabel('Min ROI %'));self.minimum=QSpinBox();self.minimum.setRange(0,1000000);self.minimum.setValue(50);row.addWidget(self.minimum)
+        row.addWidget(QLabel('Min ROI %'));self.minimum=QSpinBox();self.minimum.setRange(0,1000000);self.minimum.setValue(2);row.addWidget(self.minimum)
         self.sort=QComboBox();self.sort.addItems(['ROI','Profit (same currency)','Volume']);row.addWidget(self.sort)
         self.status=QLabel('POE2Scout: waiting');self.status.setWordWrap(True);l.addWidget(self.status)
         self.rates=QLabel();self.rates.setWordWrap(True);l.addWidget(self.rates)
-        self.tree=QTreeWidget();self.tree.setWordWrap(True);self.tree.setHeaderLabels(['Estimated trade opportunities','Est. ROI','Est. profit','Volume']);l.addWidget(self.tree)
-        warning=QLabel('Historical estimates, not live offers. Verify both directions at Ange. Minimum historical volume: 10 units on each side.');warning.setWordWrap(True);l.addWidget(warning)
+        self.tree=QTreeWidget();self.tree.setWordWrap(True);self.tree.setHeaderLabels(['Historical leads (not trades)','Historical signal','Live result','Historical volume']);l.addWidget(self.tree)
+        warning=QLabel('Historical leads only. Double-click a route to check independent live quotes at Ange. Never trade based on historical prices.');warning.setWordWrap(True);l.addWidget(warning)
         griprow=QHBoxLayout();griprow.addStretch();griprow.addWidget(ResizeArrow(self));l.addLayout(griprow)
-        self.loaded.connect(self.accept_data);self.refresh.clicked.connect(self.fetch)
+        self.tree.itemDoubleClicked.connect(self.verify_route);self.loaded.connect(self.accept_data);self.refresh.clicked.connect(self.fetch)
         for control in (self.league,self.currency,self.sort):control.currentIndexChanged.connect(self.calculate)
         for control in (self.minimum,):control.valueChanged.connect(self.calculate)
         self.timer=QTimer(self);self.timer.timeout.connect(lambda:self.fetch() if self.auto.isChecked() else None);self.timer.start(300000)
@@ -125,10 +126,42 @@ class CurrencyFlipper(QWidget):
         elif self.sort.currentIndex()==2:rows.sort(key=lambda r:r['volume'],reverse=True)
         self.tree.clear()
         for r in rows[:10]:
-            route=r['route'];label=' | '.join(f'Pay {c} {name(a)} → Receive {q} {name(b)}' for a,c,b,q in r['steps'])
-            item=QTreeWidgetItem([label,f"{r['roi']:.1f}%",f"{r['profit']:.2f} {name(route[-1])}",str(r['volume'])]);self.tree.addTopLevelItem(item)
-            item.setExpanded(True)
-            for a,c,b,q in r['steps']:item.addChild(QTreeWidgetItem([f'Pay {c} {name(a)}; receive {q} {name(b)}']))
-            item.addChild(QTreeWidgetItem(['Low confidence: historical averages; no directional quote']))
-            item.setExpanded(True)
-        if not rows:self.tree.addTopLevelItem(QTreeWidgetItem(['No historical opportunities matching filters']))
+            route=r['route']
+            if route[0]!=route[-1]:continue
+            item=QTreeWidgetItem([' → '.join(map(name,route)),f"{r['roi']:.1f}%",'Unverified',str(r['volume'])])
+            item.setData(0,Qt.UserRole,list(route));self.tree.addTopLevelItem(item)
+        if not self.tree.topLevelItemCount():self.tree.addTopLevelItem(QTreeWidgetItem(['No historical leads matching filters']))
+
+    def verify_route(self,item,column):
+        route=item.data(0,Qt.UserRole)
+        if not route:return
+        dlg=QDialog(self);dlg.setWindowTitle('Verify live exchange quotes')
+        layout=QVBoxLayout(dlg)
+        layout.addWidget(QLabel('Enter independent current offers from Ange. Stock is the amount you can receive at this exact ratio.'))
+        fields=[]
+        for a,b in zip(route,route[1:]):
+            layout.addWidget(QLabel(f'Pay {name(a)} → Receive {name(b)}'))
+            row=QHBoxLayout();layout.addLayout(row)
+            group=[]
+            for label in ('Pay','Receive','Available stock','Gold per order'):
+                row.addWidget(QLabel(label));field=QSpinBox();field.setRange(0,1000000000);row.addWidget(field);group.append(field)
+            fields.append(group)
+        result=QLabel('Not verified');result.setWordWrap(True);layout.addWidget(result)
+        def calculate():
+            quotes=[tuple(field.value() for field in group) for group in fields]
+            if any(min(p,q,stock,gold)<=0 for p,q,stock,gold in quotes):
+                result.setText('Enter all live quantities, stock and gold fees.');return
+            # Determine the smallest complete cycle with no intermediate leftovers.
+            ratios=[Fraction(1)]
+            for p,q,stock,gold in quotes:ratios.append(ratios[-1]*Fraction(q,p))
+            orders=[ratios[i]/quotes[i][0] for i in range(len(quotes))]
+            cost=lcm(*(x.denominator for x in orders))
+            counts=[int(x*cost) for x in orders]
+            if any(n*q>stock for n,(p,q,stock,gold) in zip(counts,quotes)):
+                result.setText('Insufficient stock for a complete cycle. Do not trade.');return
+            back=counts[-1]*quotes[-1][1];profit=back-cost
+            gold=sum(n*q[3] for n,q in zip(counts,quotes))
+            steps=' | '.join(f'{n*p} {name(a)} → {n*q} {name(b)}' for n,(p,q,_,_),a,b in zip(counts,quotes,route,route[1:]))
+            result.setText(f'{steps}\nCost: {cost}; return: {back}; profit: {profit:+d} {name(route[0])}; gold: {gold:,}. '+('Positive estimate; recheck all offers before trading.' if profit>0 else 'No profit. Do not trade.'))
+        button=QPushButton('Calculate live quote estimate');button.clicked.connect(calculate);layout.addWidget(button)
+        dlg.exec()
