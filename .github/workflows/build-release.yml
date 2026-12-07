@@ -106,7 +106,9 @@ jobs:
           $extract = Join-Path $env:RUNNER_TEMP 'exile-ui-layouts'
           Invoke-WebRequest -Uri "https://codeload.github.com/Lailloken/Exile-UI/zip/$revision" -OutFile $archive
           Expand-Archive -LiteralPath $archive -DestinationPath $extract -Force
-          $source = Join-Path $extract "Exile-UI-$revision\img\GUI\act-decoder\zones 2"
+          $source = Get-ChildItem -LiteralPath $extract -Directory -Recurse |
+            Where-Object { $_.Name -eq 'zones 2' -and $_.Parent.Name -eq 'act-decoder' } |
+            Select-Object -First 1 -ExpandProperty FullName
           if (!(Test-Path -LiteralPath $source)) { throw 'Upstream PoE2 layout folder missing' }
           New-Item -ItemType Directory -Path 'act_decoder_assets' -Force | Out-Null
           Copy-Item -Path (Join-Path $source '*.jpg') -Destination 'act_decoder_assets' -Force
