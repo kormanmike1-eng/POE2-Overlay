@@ -602,7 +602,7 @@ class Overlay(QWidget):
   self.setStyleSheet('QToolButton,QPushButton {background:#252525;color:white;border:0;padding:5px;} QToolButton:hover,QPushButton:hover {background:#555;} QLabel {color:white;} QPlainTextEdit {background:transparent;color:white;border:0;} QMessageBox {background:#202020;color:white;}')
   layout=QHBoxLayout(self);layout.setContentsMargins(2,2,2,2);layout.setSpacing(4);tools=QVBoxLayout();tools.setSpacing(1);layout.addLayout(tools)
   self.trade=TradeWindow(self);self.guide=SharedGameLog(self);self.decoder=ActDecoder(self);self.whisper=create_control(self,path.parent);self.twitch=TwitchControls(self);self.dps=create_checker(self,TradeTitleBar);self.map_timer=None;self.flipper=None;self.bundled_price=None;self.macros=Bar(self);self.buttons=[];self.updater=Updater(self);QTimer.singleShot(1800,self.updater.check)
-  for symbol,tip,fn in [('↑','Previous note',lambda:self.move_note(-1)),('↓','Next note',lambda:self.move_note(1)),('+','New note',lambda:self.edit(True)),('−','Delete note',self.delete),('✎','Edit note',lambda:self.edit(False)),('▣','Twitch player',self.twitch.toggle),('C','Chat macros: clickable icons and keybinds',self.macros.toggle_bar),('↗','Live Trade',self.trade.show),('◷','Map Timer (show / hide)',self.toggle_map_timer),('◈','Act Decoder (automatic layouts)',self.decoder.toggle),('¤','Currency Flipper',self.toggle_flipper),('$','Price Checker',self.toggle_price_checker),('D','Weapon DPS Checker',self.dps.open),('⚙','Settings',self.settings),('—','Minimize',self.showMinimized),('×','Close',self.close)]:
+  for symbol,tip,fn in [('↑','Previous note',lambda:self.move_note(-1)),('↓','Next note',lambda:self.move_note(1)),('+','New note',lambda:self.edit(True)),('−','Delete note',self.delete),('✎','Edit note',lambda:self.edit(False)),('▣','Twitch player',self.twitch.toggle),('C','Chat macros: clickable icons and keybinds',self.macros.toggle_bar),('↗','Live Trade',self.toggle_trade),('◷','Map Timer (show / hide)',self.toggle_map_timer),('◈','Act Decoder (automatic layouts)',self.decoder.toggle),('¤','Currency Flipper',self.toggle_flipper),('$','Price Checker',self.toggle_price_checker),('D','Weapon DPS Checker',self.toggle_dps),('⚙','Settings',self.settings),('—','Minimize',self.showMinimized),('×','Close',self.close)]:
    b=QToolButton();b.setText(symbol);b.setToolTip(tip);b.setFixedSize(26,26);b.setFont(QFont('Segoe UI Symbol',11));b.clicked.connect(fn);tools.addWidget(b);
    if tip=='Twitch player':
     pix=QPixmap(24,24);pix.fill(Qt.transparent);p=QPainter(pix);p.setRenderHint(QPainter.Antialiasing);p.setPen(Qt.NoPen);p.setBrush(QColor('#9146FF'));p.drawPolygon(QPolygon([QPoint(4,1),QPoint(23,1),QPoint(23,15),QPoint(17,21),QPoint(12,21),QPoint(8,24),QPoint(8,21),QPoint(1,21),QPoint(1,5)]));p.setBrush(QColor('white'));p.drawPolygon(QPolygon([QPoint(6,4),QPoint(20,4),QPoint(20,14),QPoint(16,18),QPoint(12,18),QPoint(9,21),QPoint(9,18),QPoint(6,18)]));p.setBrush(QColor('#9146FF'));p.drawRect(10,7,2,6);p.drawRect(15,7,2,6);p.end();b.setText('');b.setIcon(QIcon(pix));b.setIconSize(QSize(22,22))
@@ -658,9 +658,16 @@ class Overlay(QWidget):
   if not self.feature('price'):return
   if self.bundled_price is None:self.bundled_price=BundledPriceChecker(self)
   self.bundled_price.open_menu()
+ def toggle_trade(self):
+  if self.trade.isVisible():self.trade.hide()
+  elif self.feature('trade'):self.trade.show();self.trade.raise_()
+ def toggle_dps(self):
+  if self.dps.isVisible():self.dps.hide()
+  else:self.dps.open()
  def toggle_price_checker(self):
   if not self.feature('price'):return
   if self.bundled_price is None:self.bundled_price=BundledPriceChecker(self)
+  if self.bundled_price.isVisible():self.bundled_price.hide();return
   self.bundled_price.refresh_status();self.bundled_price.show();self.bundled_price.raise_();self.bundled_price.activateWindow()
  def toggle_flipper(self):
   try:
@@ -728,7 +735,9 @@ class Overlay(QWidget):
   self.s.setdefault('features',{})[key]=checked
   self.apply_features();self.save()
  def settings(self):
-  dlg=QDialog(self);dlg.setStyleSheet('QDialog,QMessageBox,QInputDialog {background:#202020;color:#ffffff;} QLabel {color:#ffffff;background:transparent;} QSpinBox,QLineEdit,QPlainTextEdit,QTextEdit {background:#303030;color:#ffffff;border:1px solid #666;border-radius:3px;padding:4px;selection-background-color:#506b91;selection-color:white;} QPushButton {background:#383838;color:white;border:1px solid #555;padding:6px;} QPushButton:hover {background:#505050;}');dlg.setWindowTitle('Settings');l=QFormLayout(dlg);fields={}
+  existing=getattr(self,'_settings_dialog',None)
+  if existing is not None and existing.isVisible():existing.reject();return
+  dlg=QDialog(self);self._settings_dialog=dlg;dlg.setStyleSheet('QDialog,QMessageBox,QInputDialog {background:#202020;color:#ffffff;} QLabel {color:#ffffff;background:transparent;} QSpinBox,QLineEdit,QPlainTextEdit,QTextEdit {background:#303030;color:#ffffff;border:1px solid #666;border-radius:3px;padding:4px;selection-background-color:#506b91;selection-color:white;} QPushButton {background:#383838;color:white;border:1px solid #555;padding:6px;} QPushButton:hover {background:#505050;}');dlg.setWindowTitle('Settings');l=QFormLayout(dlg);fields={}
   for k,label,lo,hi,val in [('font','Font size',8,72,self.s['font'])]:
    spin=QSpinBox();spin.setRange(lo,hi);spin.setValue(int(val));l.addRow(label,spin);fields[k]=spin
   upd=QPushButton("Check for Updates");upd.clicked.connect(lambda:self.updater.check(True));l.addRow(upd)
@@ -745,7 +754,12 @@ class Overlay(QWidget):
   feature_boxes['dps'].toggled.connect(dps_button.setEnabled)
   imp.setEnabled(self.feature('notes'));trade_button.setEnabled(self.feature('trade'));macros_button.setEnabled(self.feature('macros'))
   b=QDialogButtonBox(QDialogButtonBox.Ok|QDialogButtonBox.Cancel);b.accepted.connect(dlg.accept);b.rejected.connect(dlg.reject);l.addRow(b)
-  if dlg.exec():self.s['features']={k:b.isChecked() for k,b in feature_boxes.items()};self.apply_features();self.s['font']=fields['font'].value();self.note.setFont(QFont('Segoe UI',self.s['font']));self.save()
+  dlg.setWindowModality(Qt.NonModal);dlg.setModal(False)
+  def finish_settings(result):
+   self._settings_dialog=None
+   if result==QDialog.Accepted:self.s['features']={k:b.isChecked() for k,b in feature_boxes.items()};self.apply_features();self.s['font']=fields['font'].value();self.note.setFont(QFont('Segoe UI',self.s['font']));self.save()
+   dlg.deleteLater()
+  dlg.finished.connect(finish_settings);dlg.show()
  def closeEvent(self,e):self.decoder.shutdown();self.dps.shutdown();self.twitch.shutdown();self.save();self.whisper.shutdown();self.bundled_price and self.bundled_price.stop();self.map_timer and self.map_timer.close();self.trade.alert.close();self.trade.close();self.macros.shutdown();self.guide.timer.stop();e.accept();QApplication.quit()
 if sys.platform=='win32':
  import ctypes
