@@ -10,7 +10,10 @@ AREA_PATTERN = re.compile(r'\bGenerating level \d+ area ["\x27]([^"\x27]+)["\x27
 
 def logged_area(line: str) -> str | None:
     match = AREA_PATTERN.search(line)
-    return match.group(1).strip() if match else None
+    if match:
+        return match.group(1).strip()
+    entered = re.search(r"\bYou have entered (.+?)\.?\s*$", line, re.I)
+    return entered.group(1).strip() if entered else None
 
 
 def resolve_area(area: str, zones: dict) -> str | None:
@@ -18,7 +21,16 @@ def resolve_area(area: str, zones: dict) -> str | None:
         return area
     if area.startswith("c_") and area[2:] in zones:
         return area[2:]
-    return None
+    normalized = area.strip().lower()
+    if normalized.startswith("c_"):
+        normalized = normalized[2:]
+    if normalized in zones:
+        return normalized
+    def clean(value):
+        return re.sub(r"^the\s+", "", value.strip().lower())
+    matches = [key for key, info in zones.items()
+               if clean(info.get("name", "")) == clean(normalized)]
+    return matches[0] if len(matches) == 1 else None
 
 
 def choices(filenames: list[str], area: str, selected: tuple[str, ...] = ()) -> list[tuple[str, str | None]]:
