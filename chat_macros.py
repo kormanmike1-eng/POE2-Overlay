@@ -274,7 +274,8 @@ def send_discord(item, from_hotkey=False):
         u32.ShowWindow(matches[0], 9)
         u32.SetForegroundWindow(matches[0])
     else:
-        os.startfile(item['discord_channel'])
+        # Discord's desktop deep link retains the /channels/ path.
+        os.startfile('discord://-/' + item['discord_channel'].split('https://discord.com/', 1)[1])
     # Prepare a draft rather than submit through an unverified composer.
     from PySide6.QtWidgets import QApplication
     QApplication.clipboard().setText(item['command'])
