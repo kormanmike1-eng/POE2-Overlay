@@ -1,0 +1,18 @@
+name: Cache currency reference prices
+on:
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  cache:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python scripts/cache_ninja.py
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view currency-reference >/dev/null 2>&1 || gh release create currency-reference --title "Currency reference cache" --prerelease --latest=false
+          gh release upload currency-reference ninja-reference.json --clobber
