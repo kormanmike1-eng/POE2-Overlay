@@ -17,7 +17,7 @@ from PySide6.QtCore import Qt, QObject, Signal, QTimer
 from PySide6.QtGui import QFont
 from PySide6.QtWidgets import (QWidget, QHBoxLayout, QVBoxLayout, QLabel, QToolButton,
     QDialog, QFormLayout, QLineEdit, QComboBox, QPushButton, QListWidget,
-    QDialogButtonBox, QMessageBox, QCheckBox)
+    QDialogButtonBox, QMessageBox, QCheckBox, QPlainTextEdit)
 
 ICONS = [('🏠', 'House'), ('💬', 'Chat'), ('👥', 'Party'), ('✉', 'Whisper'),
          ('💀', 'Skull'), ('⌛', 'Time'), ('🧭', 'Compass'), ('📜', 'Scroll'),
@@ -49,8 +49,14 @@ def validate(items):
         command = str(item.get('command', '')).strip()
         icon = str(item.get('icon', '💬'))
         hotkey = str(item.get('hotkey', ''))
-        if not name or not command or len(command) > 180 or '\n' in command or '\r' in command or '\x00' in command:
-            raise ValueError('Each macro needs a name and one single-line chat command (up to 180 characters).')
+        channel = str(item.get('discord_channel', '')).strip()
+        if not name or not command or '\x00' in command:
+            raise ValueError('Each macro needs a name and message.')
+        if channel:
+            if len(command.encode('utf-16-le')) // 2 > 2000:
+                raise ValueError('Discord messages may contain up to 2000 characters.')
+        elif len(command) > 180 or '\n' in command or '\r' in command:
+            raise ValueError('POE2 commands must be a single line of up to 180 characters.')
         if icon not in ICON_SET:
             icon = '💬'
         if hotkey not in HOTKEYS:
@@ -251,35 +257,37 @@ def send_discord(item, from_hotkey=False):
         return False
     if not game:
         raise RuntimeError('Open POE2 first.')
-    # Use the installed Discord protocol, never credentials or private APIs.
-    os.startfile(item['discord_channel'].replace('https://discord.com/', 'discord://', 1))
-    def verified():
-        hwnd = u32.GetForegroundWindow()
+    # Preserve the already open destination; otherwise use the canonical channel link.
+    def title_of(hwnd):
         buf = ctypes.create_unicode_buffer(1024)
         u32.GetWindowTextW(hwnd, buf, len(buf))
-        return hwnd if buf.value == item['discord_title'] else 0
-    try:
-        deadline = time.monotonic() + 4
-        while time.monotonic() < deadline and not verified():
-            time.sleep(.1)
-        hwnd = verified()
-        if not hwnd:
-            raise RuntimeError('Discord channel title did not match; nothing sent.')
-        time.sleep(.4)
-        if verified() != hwnd:
-            raise RuntimeError('Discord focus changed; nothing sent.')
-        # Discord focuses its composer when typing in a text channel.
-        _tap(0x1B)
-        if verified() != hwnd:
-            raise RuntimeError('Discord focus changed; nothing sent.')
-        _type(item['command'])
-        if verified() != hwnd:
-            raise RuntimeError('Discord focus changed; message not submitted.')
-        _tap(0x0D)
+        return buf.value
+    matches = []
+    callback_type = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+    def inspect(hwnd, _):
+        if u32.IsWindowVisible(hwnd) and title_of(hwnd) == item['discord_title']:
+            matches.append(hwnd)
         return True
-    finally:
-        if verified():
-            u32.SetForegroundWindow(game)
+    callback = callback_type(inspect)
+    u32.EnumWindows(callback, 0)
+    if len(matches) == 1:
+        u32.ShowWindow(matches[0], 9)
+        u32.SetForegroundWindow(matches[0])
+    else:
+        os.startfile(item['discord_channel'])
+    # Prepare a draft rather than submit through an unverified composer.
+    from PySide6.QtWidgets import QApplication
+    QApplication.clipboard().setText(item['command'])
+    deadline = time.monotonic() + 3
+    while time.monotonic() < deadline:
+        hwnd = u32.GetForegroundWindow()
+        if title_of(hwnd) == item['discord_title']:
+            return True
+        time.sleep(.1)
+    raise RuntimeError(
+        'Message copied. Open the intended channel and paste it manually. '
+        f'Expected title: {item["discord_title"]}; detected: {title_of(u32.GetForegroundWindow())}'
+    )
 
 
 class Editor(QDialog):
@@ -303,7 +311,8 @@ class Editor(QDialog):
         add = QPushButton('+ Add'); delete = QPushButton('Remove')
         left.addWidget(add); left.addWidget(delete)
         form = QFormLayout(); row.addLayout(form, 2)
-        self.name = QLineEdit(); self.command = QLineEdit()
+        self.name = QLineEdit(); self.command = QPlainTextEdit()
+        self.command.setMaximumHeight(110)
         self.command.setPlaceholderText('/hideout or another single chat line')
         self.icon = QComboBox()
         for emoji, name in ICONS:
@@ -320,7 +329,7 @@ class Editor(QDialog):
         form.addRow('Discord window title', self.discord_title)
         form.addRow('Icon', self.icon)
         form.addRow('Keybind', self.hotkey)
-        root.addWidget(QLabel('Each click or hotkey sends one chat line. Only active while POE2 is focused.'))
+        root.addWidget(QLabel('POE2: sends one chat line. Discord: opens channel and copies message for manual sending.'))
         buttons = QDialogButtonBox(QDialogButtonBox.Save | QDialogButtonBox.Cancel)
         root.addWidget(buttons)
         buttons.accepted.connect(self.confirm)
@@ -331,7 +340,7 @@ class Editor(QDialog):
         self.discord_channel.textEdited.connect(self.write_current)
         self.discord_title.textEdited.connect(self.write_current)
         self.name.textEdited.connect(self.write_current)
-        self.command.textEdited.connect(self.write_current)
+        self.command.textChanged.connect(self.write_current)
         self.icon.currentIndexChanged.connect(self.write_current)
         self.hotkey.currentIndexChanged.connect(self.write_current)
         self._loading = False
@@ -352,7 +361,7 @@ class Editor(QDialog):
         if enabled:
             m = self.items[idx]
             self.name.setText(m['name'])
-            self.command.setText(m['command'])
+            self.command.setPlainText(m['command'])
             self.discord_channel.setText(m.get('discord_channel', ''))
             self.discord_title.setText(m.get('discord_title', ''))
             self.icon.setCurrentIndex(max(0, self.icon.findData(m['icon'])))
@@ -367,7 +376,7 @@ class Editor(QDialog):
         idx = self.list.currentRow()
         if idx < 0:
             return
-        self.items[idx] = {'name': self.name.text(), 'command': self.command.text(),
+        self.items[idx] = {'name': self.name.text(), 'command': self.command.toPlainText(),
                            'icon': self.icon.currentData(), 'hotkey': self.hotkey.currentText(), 'discord_channel': self.discord_channel.text(), 'discord_title': self.discord_title.text()}
         self.list.item(idx).setText(f"{self.items[idx]['icon']} {self.items[idx]['name']}")
 
