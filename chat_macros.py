@@ -545,12 +545,32 @@ class Bar(QWidget):
         try:
             item = self.data['macros'][idx]
             if item.get('discord_channel'):
-                send_discord(item, from_hotkey)
+                was_visible = self.isVisible()
+                try:
+                    send_discord(item, from_hotkey)
+                finally:
+                    if was_visible and self.data['visible']:
+                        self.restore_after_discord()
+                        QTimer.singleShot(500, self.restore_after_discord)
+                        QTimer.singleShot(1200, self.restore_after_discord)
             else:
                 send_chat(item['command'], from_hotkey)
         except Exception as exc:
             if not from_hotkey or self.data['macros'][idx].get('discord_channel'):
                 QMessageBox.warning(self, 'Chat macro', str(exc))
+
+    def restore_after_discord(self):
+        if not self.data['visible'] or sys.platform != 'win32':
+            return
+        hwnd = game_window()
+        if not hwnd or ctypes.windll.user32.GetForegroundWindow() != hwnd:
+            return
+        self.setAttribute(Qt.WA_ShowWithoutActivating, True)
+        self.show()
+        u32 = ctypes.windll.user32
+        u32.SetWindowPos.argtypes = [wintypes.HWND, wintypes.HWND, ctypes.c_int,
+                                     ctypes.c_int, ctypes.c_int, ctypes.c_int, wintypes.UINT]
+        u32.SetWindowPos(int(self.winId()), -1, 0, 0, 0, 0, 0x0013)
 
     def configure(self):
         editor = Editor(self.data, self.owner)
