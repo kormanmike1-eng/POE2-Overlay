@@ -81,9 +81,9 @@ jobs:
         if: env.SKIP_BUILD != 'true'
         shell: pwsh
         run: |
-          python -m unittest test_currency_engine test_whisper_control test_weapon_dps
+          python -m unittest test_currency_engine test_whisper_control test_weapon_dps test_act_decoder
           if ($LASTEXITCODE -ne 0) { throw 'Currency engine tests failed' }
-          python -m py_compile weapon_dps.py whisper_control.py currency_engine.py currency_flipper.py overlay_v29.pyw campaign.py chat_macros.py log_discovery.py source_checks.py twitch_player_v11.pyw updater.py
+          python -m py_compile weapon_dps.py whisper_control.py currency_engine.py currency_flipper.py act_decoder.py act_decoder_core.py overlay_v29.pyw campaign.py chat_macros.py log_discovery.py source_checks.py twitch_player_v11.pyw updater.py
           if ($LASTEXITCODE -ne 0) { throw 'Python syntax validation failed' }
           python -m py_compile price-engine/patch_upstream.py
           if ($LASTEXITCODE -ne 0) { throw 'Price engine patch syntax failed' }
@@ -94,6 +94,80 @@ jobs:
         if: env.SKIP_BUILD != 'true'
         shell: pwsh
         run: ./price-engine/build.ps1
+      - name: Bundle pinned MIT Act Decoder layouts
+        if: env.SKIP_BUILD != 'true'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $manifest = Get-Content -LiteralPath 'act_decoder_manifest.json' -Raw | ConvertFrom-Json
+          $revision = [string]$manifest.source_commit
+          if ($revision -notmatch '^[0-9a-f]{40}        if: env.SKIP_BUILD != 'true'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $pin = Get-Content -LiteralPath 'price-engine-pin.json' -Raw | ConvertFrom-Json
+          $engineArchive = "price-engine-$($pin.tag)-$($pin.commit.Substring(0,8))-y3.zip"
+          $files = @('currency_engine.py','currency_flipper.py','act_decoder.py','act_decoder_core.py','act_decoder_manifest.json','ACT_DECODER_LICENSE.md','act_decoder_assets','whisper_control.py','weapon_dps.py','campaign.json','campaign.py','chat_macros.py','install.ps1','log_discovery.py','overlay_v29.pyw','poe2.ico','source_checks.py','twitch_player_v11.pyw','ui.ps1','updater.py','README.txt','trade-extension','price-engine-pin.json',$engineArchive)
+          foreach ($file in $files) { if (!(Test-Path -LiteralPath $file)) { throw "Missing payload file: $file" } }
+          Compress-Archive -Path $files -DestinationPath payload.zip -Force
+          $env:GOOS = 'windows'
+          $env:GOARCH = 'amd64'
+          $env:CGO_ENABLED = '0'
+          $env:GO111MODULE = 'off'
+          go build -ldflags '-H windowsgui' -o $env:RELEASE_EXE .
+          if ($LASTEXITCODE -ne 0) { throw 'Build failed' }
+          $hash = (Get-FileHash $env:RELEASE_EXE -Algorithm SHA256).Hash.ToLower()
+          "$hash  $env:RELEASE_EXE" | Set-Content "$env:RELEASE_EXE.sha256" -Encoding ascii
+      - name: Upload integration validation installer
+        if: github.ref != 'refs/heads/main' || github.event_name == 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: integration-validation-installer
+          path: |
+            YogizPoe2Overlay_Setup_IntegrationTest.exe
+            YogizPoe2Overlay_Setup_IntegrationTest.exe.sha256
+          retention-days: 7
+      - name: Commit version and publish release
+        if: env.SKIP_BUILD != 'true' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          gh auth setup-git
+          if ($LASTEXITCODE -ne 0) { throw 'Git authentication failed' }
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch origin main
+          if ($LASTEXITCODE -ne 0) { throw 'Cannot verify current main branch' }
+          if ((git rev-parse HEAD) -ne (git rev-parse origin/main)) { throw 'Main changed during build; refusing to publish stale source.' }
+          git add updater.py price-engine-pin.json
+          git diff --cached --quiet
+          if ($LASTEXITCODE -ne 0) {
+            git commit -m "chore: set Yogiz POE2 Overlay version $env:RELEASE_TAG and approved pricing pin"
+            if ($LASTEXITCODE -ne 0) { throw 'Version commit failed' }
+            git push origin HEAD:main
+            if ($LASTEXITCODE -ne 0) { throw 'Version push failed' }
+          }
+          $target = git rev-parse HEAD
+          gh release view $env:RELEASE_TAG --repo $env:GITHUB_REPOSITORY *> $null
+          if ($LASTEXITCODE -eq 0) { throw 'Release already exists; refusing to overwrite it' }
+          gh release create $env:RELEASE_TAG $env:RELEASE_EXE "$env:RELEASE_EXE.sha256" --target $target --title "Yogiz POE2 Overlay $env:RELEASE_TAG" --generate-notes --repo $env:GITHUB_REPOSITORY
+          if ($LASTEXITCODE -ne 0) { throw 'Release publishing failed' }
+          Write-Host "Published $env:RELEASE_TAG"
+) { throw 'Invalid Act Decoder source revision' }
+          $archive = Join-Path $env:RUNNER_TEMP 'exile-ui-layouts.zip'
+          $extract = Join-Path $env:RUNNER_TEMP 'exile-ui-layouts'
+          Invoke-WebRequest -Uri "https://codeload.github.com/Lailloken/Exile-UI/zip/$revision" -OutFile $archive
+          Expand-Archive -LiteralPath $archive -DestinationPath $extract -Force
+          $source = Join-Path $extract "Exile-UI-$revision\img\GUI\act-decoder\zones 2"
+          if (!(Test-Path -LiteralPath $source)) { throw 'Upstream PoE2 layout folder missing' }
+          New-Item -ItemType Directory -Path 'act_decoder_assets' -Force | Out-Null
+          Copy-Item -Path (Join-Path $source '*.jpg') -Destination 'act_decoder_assets' -Force
+          $expected = @($manifest.zones.PSObject.Properties | ForEach-Object { $_.Value.files } | ForEach-Object { $_ })
+          $missing = @($expected | Where-Object { !(Test-Path -LiteralPath (Join-Path 'act_decoder_assets' $_)) })
+          if ($missing.Count -gt 0 -or $expected.Count -lt 300) { throw "Act Decoder layouts incomplete: expected $($expected.Count), missing $($missing.Count)" }
+          Write-Host "Bundled $($expected.Count) Act Decoder layouts from pinned upstream revision."
       - name: Build installer
         if: env.SKIP_BUILD != 'true'
         shell: pwsh
