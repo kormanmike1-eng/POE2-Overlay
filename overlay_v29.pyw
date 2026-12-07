@@ -8,6 +8,7 @@ from PySide6.QtGui import QFont,QColor,QIcon,QPixmap,QPainter,QPolygon,QPen
 from PySide6.QtCore import QPoint,QSize,Signal
 from PySide6.QtWidgets import *
 from log_discovery import discover
+from act_decoder import ActDecoder
 from chat_macros import Bar
 from updater import Updater
 from whisper_control import create_control
@@ -600,8 +601,8 @@ class Overlay(QWidget):
   except Exception as e: QMessageBox.warning(self,'Notes could not load',str(e));raise
   self.setStyleSheet('QToolButton,QPushButton {background:#252525;color:white;border:0;padding:5px;} QToolButton:hover,QPushButton:hover {background:#555;} QLabel {color:white;} QPlainTextEdit {background:transparent;color:white;border:0;} QMessageBox {background:#202020;color:white;}')
   layout=QHBoxLayout(self);layout.setContentsMargins(2,2,2,2);layout.setSpacing(4);tools=QVBoxLayout();tools.setSpacing(1);layout.addLayout(tools)
-  self.trade=TradeWindow(self);self.guide=SharedGameLog(self);self.whisper=create_control(self,path.parent);self.twitch=TwitchControls(self);self.dps=create_checker(self,TradeTitleBar);self.map_timer=None;self.flipper=None;self.bundled_price=None;self.macros=Bar(self);self.buttons=[];self.updater=Updater(self);QTimer.singleShot(1800,self.updater.check)
-  for symbol,tip,fn in [('↑','Previous note',lambda:self.move_note(-1)),('↓','Next note',lambda:self.move_note(1)),('+','New note',lambda:self.edit(True)),('−','Delete note',self.delete),('✎','Edit note',lambda:self.edit(False)),('▣','Twitch player',self.twitch.toggle),('C','Chat macros: clickable icons and keybinds',self.macros.toggle_bar),('↗','Live Trade',self.trade.show),('◷','Map Timer (show / hide)',self.toggle_map_timer),('¤','Currency Flipper',self.toggle_flipper),('$','Price Checker',self.toggle_price_checker),('D','Weapon DPS Checker',self.dps.open),('⚙','Settings',self.settings),('—','Minimize',self.showMinimized),('×','Close',self.close)]:
+  self.trade=TradeWindow(self);self.guide=SharedGameLog(self);self.decoder=ActDecoder(self);self.whisper=create_control(self,path.parent);self.twitch=TwitchControls(self);self.dps=create_checker(self,TradeTitleBar);self.map_timer=None;self.flipper=None;self.bundled_price=None;self.macros=Bar(self);self.buttons=[];self.updater=Updater(self);QTimer.singleShot(1800,self.updater.check)
+  for symbol,tip,fn in [('↑','Previous note',lambda:self.move_note(-1)),('↓','Next note',lambda:self.move_note(1)),('+','New note',lambda:self.edit(True)),('−','Delete note',self.delete),('✎','Edit note',lambda:self.edit(False)),('▣','Twitch player',self.twitch.toggle),('C','Chat macros: clickable icons and keybinds',self.macros.toggle_bar),('↗','Live Trade',self.trade.show),('◷','Map Timer (show / hide)',self.toggle_map_timer),('◈','Act Decoder (automatic layouts)',self.decoder.toggle),('¤','Currency Flipper',self.toggle_flipper),('$','Price Checker',self.toggle_price_checker),('D','Weapon DPS Checker',self.dps.open),('⚙','Settings',self.settings),('—','Minimize',self.showMinimized),('×','Close',self.close)]:
    b=QToolButton();b.setText(symbol);b.setToolTip(tip);b.setFixedSize(26,26);b.setFont(QFont('Segoe UI Symbol',11));b.clicked.connect(fn);tools.addWidget(b);
    if tip=='Twitch player':
     pix=QPixmap(24,24);pix.fill(Qt.transparent);p=QPainter(pix);p.setRenderHint(QPainter.Antialiasing);p.setPen(Qt.NoPen);p.setBrush(QColor('#9146FF'));p.drawPolygon(QPolygon([QPoint(4,1),QPoint(23,1),QPoint(23,15),QPoint(17,21),QPoint(12,21),QPoint(8,24),QPoint(8,21),QPoint(1,21),QPoint(1,5)]));p.setBrush(QColor('white'));p.drawPolygon(QPolygon([QPoint(6,4),QPoint(20,4),QPoint(20,14),QPoint(16,18),QPoint(12,18),QPoint(9,21),QPoint(9,18),QPoint(6,18)]));p.setBrush(QColor('#9146FF'));p.drawRect(10,7,2,6);p.drawRect(15,7,2,6);p.end();b.setText('');b.setIcon(QIcon(pix));b.setIconSize(QSize(22,22))
@@ -614,9 +615,9 @@ class Overlay(QWidget):
   return self.s.get('features',{}).get(key,True)
  def apply_features(self):
   notes,twitch=self.feature('notes'),self.feature('twitch')
-  for i,key in enumerate(('notes','notes','notes','notes','notes','twitch','macros','trade','map','flipper','price','dps')):
+  for i,key in enumerate(('notes','notes','notes','notes','notes','twitch','macros','trade','map','decoder','flipper','price','dps')):
    self.buttons[i].setHidden(not self.feature(key))
-  self.dps.set_enabled(self.feature('dps'))
+  self.dps.set_enabled(self.feature('dps'));self.decoder.set_enabled(self.feature('decoder'))
   if not self.feature('price') and self.bundled_price:
    self.bundled_price.stop();self.bundled_price.hide()
   if not twitch:
@@ -738,14 +739,14 @@ class Overlay(QWidget):
   whisper_button=QPushButton('Whisper Control & Sound');whisper_button.setAutoDefault(False);whisper_button.clicked.connect(self.whisper.settings);l.addRow(whisper_button)
   dps_button=QPushButton('Weapon DPS Checker / Keybind');dps_button.setAutoDefault(False);dps_button.setEnabled(self.feature('dps'));dps_button.clicked.connect(lambda:(dlg.accept(),QTimer.singleShot(100,self.dps.open)));l.addRow(dps_button)
   l.addRow(QLabel('Enable / Disable Features (applies immediately)'));feature_boxes={}
-  for key,label in [('notes','Notes'),('twitch','Twitch player'),('macros','Chat Macros'),('trade','Live Trade'),('map','Map Timer'),('flipper','Currency Flipper'),('price','Price Checker'),('dps','Weapon DPS Checker')]:
+  for key,label in [('notes','Notes'),('twitch','Twitch player'),('macros','Chat Macros'),('trade','Live Trade'),('map','Map Timer'),('decoder','Automatic Act Decoder'),('flipper','Currency Flipper'),('price','Price Checker'),('dps','Weapon DPS Checker')]:
    box=QPushButton();box.setCheckable(True);box.setChecked(self.feature(key));box.setText('Enabled' if box.isChecked() else 'Disabled');box.setAutoDefault(False);box.setDefault(False);box.toggled.connect(lambda checked,b=box,k=key:self.preview_feature(k,checked,b));l.addRow(label,box);feature_boxes[key]=box
   feature_boxes['price'].toggled.connect(price_button.setEnabled)
   feature_boxes['dps'].toggled.connect(dps_button.setEnabled)
   imp.setEnabled(self.feature('notes'));trade_button.setEnabled(self.feature('trade'));macros_button.setEnabled(self.feature('macros'))
   b=QDialogButtonBox(QDialogButtonBox.Ok|QDialogButtonBox.Cancel);b.accepted.connect(dlg.accept);b.rejected.connect(dlg.reject);l.addRow(b)
   if dlg.exec():self.s['features']={k:b.isChecked() for k,b in feature_boxes.items()};self.apply_features();self.s['font']=fields['font'].value();self.note.setFont(QFont('Segoe UI',self.s['font']));self.save()
- def closeEvent(self,e):self.dps.shutdown();self.twitch.shutdown();self.save();self.whisper.shutdown();self.bundled_price and self.bundled_price.stop();self.map_timer and self.map_timer.close();self.trade.alert.close();self.trade.close();self.macros.shutdown();self.guide.timer.stop();e.accept();QApplication.quit()
+ def closeEvent(self,e):self.decoder.shutdown();self.dps.shutdown();self.twitch.shutdown();self.save();self.whisper.shutdown();self.bundled_price and self.bundled_price.stop();self.map_timer and self.map_timer.close();self.trade.alert.close();self.trade.close();self.macros.shutdown();self.guide.timer.stop();e.accept();QApplication.quit()
 if sys.platform=='win32':
  import ctypes
  ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID('Yogiz.Poe2.Overlay')
