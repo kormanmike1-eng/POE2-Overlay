@@ -533,10 +533,22 @@ class TwitchControls(QWidget):
   user=ctypes.WinDLL('user32',use_last_error=True)
   user.FindWindowW.argtypes=[wintypes.LPCWSTR,wintypes.LPCWSTR];user.FindWindowW.restype=wintypes.HWND
   user.GetWindowThreadProcessId.argtypes=[wintypes.HWND,ctypes.POINTER(wintypes.DWORD)];user.GetWindowThreadProcessId.restype=wintypes.DWORD
-  hwnd=user.FindWindowW(None,'Yogiz POE2 Overlay | Twitch')
-  if not hwnd:return
-  pid=wintypes.DWORD();user.GetWindowThreadProcessId(hwnd,ctypes.byref(pid))
-  if pid.value!=self.player.pid:return
+  # Match the actual player process rather than the first window with this title.
+  matches=[]
+  callback_type=ctypes.WINFUNCTYPE(wintypes.BOOL,wintypes.HWND,wintypes.LPARAM)
+  user.GetWindowTextW.argtypes=[wintypes.HWND,wintypes.LPWSTR,ctypes.c_int]
+  user.IsWindowVisible.argtypes=[wintypes.HWND]
+  def inspect(hwnd,_):
+   pid=wintypes.DWORD();user.GetWindowThreadProcessId(hwnd,ctypes.byref(pid))
+   if pid.value==self.player.pid and user.IsWindowVisible(hwnd):
+    title=ctypes.create_unicode_buffer(512);user.GetWindowTextW(hwnd,title,512)
+    if title.value.startswith('Yogiz POE2 Overlay | Twitch'):matches.append(hwnd)
+   return True
+  callback=callback_type(inspect)
+  user.EnumWindows.argtypes=[callback_type,wintypes.LPARAM]
+  user.EnumWindows(callback,0)
+  if not matches:return
+  hwnd=matches[0]
   value=self.opacity.value()
   user.GetWindowLongW.argtypes=[wintypes.HWND,ctypes.c_int];user.GetWindowLongW.restype=ctypes.c_long
   user.SetWindowLongW.argtypes=[wintypes.HWND,ctypes.c_int,ctypes.c_long];user.SetWindowLongW.restype=ctypes.c_long
@@ -545,7 +557,11 @@ class TwitchControls(QWidget):
   layered=bool(style & 0x80000)
   if value==100 and not layered:
    self.applied_opacity=(hwnd,value);return
-  if layered and self.applied_opacity==(hwnd,value):return
+  # WebView may recreate or reset its native window attributes.
+  if layered and self.applied_opacity==(hwnd,value):
+   alpha=ctypes.c_ubyte();flags=wintypes.DWORD()
+   user.GetLayeredWindowAttributes.argtypes=[wintypes.HWND,ctypes.POINTER(wintypes.DWORD),ctypes.POINTER(ctypes.c_ubyte),ctypes.POINTER(wintypes.DWORD)]
+   if user.GetLayeredWindowAttributes(hwnd,None,ctypes.byref(alpha),ctypes.byref(flags)) and flags.value & 2 and alpha.value==round(255*value/100):return
   if not layered:
    ctypes.set_last_error(0)
    previous=user.SetWindowLongW(hwnd,-20,style|0x80000)
@@ -832,8 +848,10 @@ def sync_game_topmost():
  # Keep our visible windows above compatible companion overlays without activating them.
  companion=foreground_title.startswith(('poe overlay','poe2 overlay','path of exile overlay'))
  own=pid.value==os.getpid()
+ # Let Qt manage popup and modal stacking while a menu or dialog is active.
+ if app.activePopupWidget() or app.activeModalWidget():return
  for widget in app.topLevelWidgets():
-  if not widget.isVisible() or widget.isMinimized():continue
+  if not widget.isVisible() or widget.isMinimized() or widget.windowType() in (Qt.Popup,Qt.ToolTip):continue
   hwnd=int(widget.winId());desired=game or own or companion or widget.windowTitle()=='Yogiz Chat Macros'
   # Reassert while the game is focused: other overlays can change z-order.
   if desired or getattr(widget,'_game_topmost',None)!=desired:
