@@ -567,7 +567,7 @@ class Bar(QWidget):
         self.hide()
 
     def toggle_bar(self):
-        self.data['visible'] = not self.isVisible()
+        self.data['visible'] = not self.data['visible']
         if self.data['visible']:
             self.show(); self.raise_()
         else:
