@@ -863,9 +863,12 @@ def sync_game_topmost():
  if app.activePopupWidget() or app.activeModalWidget():return
  for widget in app.topLevelWidgets():
   if not widget.isVisible() or widget.isMinimized() or widget.windowType() in (Qt.Popup,Qt.ToolTip):continue
-  hwnd=int(widget.winId());desired=game or own or companion or widget.windowTitle()=='Yogiz Chat Macros'
+  hwnd=int(widget.winId());desired=game or own or companion
+  # Macro bar must never remain topmost over unrelated applications.
+  macro_bar=widget is w.macros
+  if macro_bar:desired=game or own
   # Reassert while the game is focused: other overlays can change z-order.
-  if desired or getattr(widget,'_game_topmost',None)!=desired:
+  if macro_bar or desired or getattr(widget,'_game_topmost',None)!=desired:
    if u.SetWindowPos(hwnd,-1 if desired else -2,0,0,0,0,0x0013):widget._game_topmost=desired
 # Hide visible overlay windows when the game exits; restore only those windows.
 class GameVisibility(QObject):
