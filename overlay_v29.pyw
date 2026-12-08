@@ -686,6 +686,15 @@ class Overlay(QWidget):
   if self.bundled_price is None:self.bundled_price=BundledPriceChecker(self)
   if self.bundled_price.isVisible():self.bundled_price.hide();return
   self.bundled_price.refresh_status();self.bundled_price.show();self.bundled_price.raise_();self.bundled_price.activateWindow()
+ def refresh_external_data(self):
+  self.speedrun.fetch()
+  if self.feature('flipper'):
+   try:
+    if self.flipper is None:
+     from currency_flipper import CurrencyFlipper
+     self.flipper=CurrencyFlipper(TradeTitleBar)
+    else:self.flipper.fetch()
+   except Exception as exc:print('Currency refresh failed:',exc,file=sys.stderr)
  def toggle_flipper(self):
   try:
    if self.flipper is None:
@@ -757,6 +766,8 @@ class Overlay(QWidget):
   dlg=QDialog(self);self._settings_dialog=dlg;dlg.setStyleSheet('QDialog,QMessageBox,QInputDialog {background:#202020;color:#ffffff;} QLabel {color:#ffffff;background:transparent;} QSpinBox,QLineEdit,QPlainTextEdit,QTextEdit {background:#303030;color:#ffffff;border:1px solid #666;border-radius:3px;padding:4px;selection-background-color:#506b91;selection-color:white;} QPushButton {background:#383838;color:white;border:1px solid #555;padding:6px;} QPushButton:hover {background:#505050;}');dlg.setWindowTitle('Settings');l=QFormLayout(dlg);fields={}
   for k,label,lo,hi,val in [('font','Font size',8,72,self.s['font'])]:
    spin=QSpinBox();spin.setRange(lo,hi);spin.setValue(int(val));l.addRow(label,spin);fields[k]=spin
+  external=QPushButton("Force Update Third-Party Data");external.setAutoDefault(False);external.clicked.connect(self.refresh_external_data);l.addRow(external)
+  l.addRow(QLabel('Campaign guide and currency data refresh hourly.'))
   upd=QPushButton("Check for Updates");upd.clicked.connect(lambda:self.updater.check(True));l.addRow(upd)
   imp=QPushButton("Import Notes");imp.clicked.connect(self.import_notes);l.addRow(imp)
   trade_button=QPushButton("Install / Setup Chrome Trade Extension");trade_button.clicked.connect(self.install_trade_extension);l.addRow(trade_button)
@@ -813,7 +824,7 @@ app.setFont(QFont("Segoe UI",8))
 # Use the original game icon extracted by the launcher, or a user supplied ICO.
 icon_path=path.parent/'poe2.ico'
 if icon_path.exists(): app.setWindowIcon(QIcon(str(icon_path)))
-server=ThreadingHTTPServer(('127.0.0.1',0),Handler);threading.Thread(target=server.serve_forever,daemon=True).start();w=Overlay();w.show();QTimer.singleShot(2200,w.start_bundled_price)
+server=ThreadingHTTPServer(('127.0.0.1',0),Handler);threading.Thread(target=server.serve_forever,daemon=True).start();w=Overlay();w.show();QTimer.singleShot(2200,w.start_bundled_price);QTimer.singleShot(3000,w.refresh_external_data)
 # Restrict topmost overlay windows to the game or their own interactive dialogs.
 def sync_game_topmost():
  if sys.platform!='win32':return
