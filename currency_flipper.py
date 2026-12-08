@@ -172,7 +172,7 @@ class CurrencyFlipper(QWidget):
         self.average_mode.toggled.connect(self.calculate)
         self.timer = QTimer(self)
         self.timer.timeout.connect(lambda: self.fetch() if self.auto.isChecked() else None)
-        self.timer.start(300000)
+        self.timer.start(3600000)
         QTimer.singleShot(0, self.fetch)
 
     def calculate_spread(self, *_):
