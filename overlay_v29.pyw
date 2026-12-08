@@ -859,16 +859,23 @@ def sync_game_topmost():
  # Keep our visible windows above compatible companion overlays without activating them.
  companion=foreground_title.startswith(('poe overlay','poe2 overlay','path of exile overlay'))
  own=pid.value==os.getpid()
+ # Keep the macro preference separate from temporary focus visibility.
+ bar=w.macros
+ if not app.activePopupWidget() and not app.activeModalWidget():
+  if bar.data['visible'] and (game or own):
+   bar.setAttribute(Qt.WA_ShowWithoutActivating,True)
+   if not bar.isVisible():bar.show()
+   u.SetWindowPos(int(bar.winId()),-1,0,0,0,0,0x0013)
+  elif bar.isVisible():bar.hide()
  # Let Qt manage popup and modal stacking while a menu or dialog is active.
  if app.activePopupWidget() or app.activeModalWidget():return
  for widget in app.topLevelWidgets():
   if not widget.isVisible() or widget.isMinimized() or widget.windowType() in (Qt.Popup,Qt.ToolTip):continue
   hwnd=int(widget.winId());desired=game or own or companion
   # Macro bar must never remain topmost over unrelated applications.
-  macro_bar=widget is w.macros
-  if macro_bar:desired=game or own
+  if widget is w.macros:continue
   # Reassert while the game is focused: other overlays can change z-order.
-  if macro_bar or desired or getattr(widget,'_game_topmost',None)!=desired:
+  if desired or getattr(widget,'_game_topmost',None)!=desired:
    if u.SetWindowPos(hwnd,-1 if desired else -2,0,0,0,0,0x0013):widget._game_topmost=desired
 # Hide visible overlay windows when the game exits; restore only those windows.
 class GameVisibility(QObject):
