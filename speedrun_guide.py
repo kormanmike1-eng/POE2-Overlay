@@ -250,6 +250,7 @@ class SpeedrunGuide(QWidget):
         self.previous = ""
         self.render()
     def toggle(self):
+        if not self.owner.feature('speedrun'): return
         if self.isVisible(): self.hide()
         else: self.poll(); self.fit_content(); self.show(); self.raise_()
     def poll(self):
@@ -269,7 +270,7 @@ class SpeedrunGuide(QWidget):
                 self.previous, self.zone = self.zone, key
                 self.visited.add(key)
                 self.render()
-                if self.auto.isChecked(): self.show()
+                if self.auto.isChecked() and self.owner.feature('speedrun'): self.show()
             elif not key and re.match(r"^[a-z]\d+_", area, re.I):
                 self.zone = ""
                 self.render()
