@@ -102,8 +102,6 @@ class SpeedrunGuide(QWidget):
         dlg = QDialog(self.owner)
         dlg.setWindowTitle("Speedrun Alerts")
         form = QFormLayout(dlg)
-        enabled = QCheckBox(); enabled.setChecked(self.owner.s.get("speed_alerts", False))
-        form.addRow("Enable yellow screen alerts", enabled)
         fields = {}
         for key, label, default in (("town_warn", "Town warning (seconds)", 60),
                                     ("town_late", "Town urgent (seconds)", 120),
@@ -117,8 +115,6 @@ class SpeedrunGuide(QWidget):
         if dlg.exec() == QDialog.Accepted:
             self.owner.s.update({key: spin.value() for key, spin in fields.items()})
             self.owner.s["town_late"] = max(self.owner.s["town_warn"], self.owner.s["town_late"])
-            self.owner.s.update(speed_alerts=enabled.isChecked(), speed_sound=False)
-            if not enabled.isChecked(): self.alert.hide()
             self.warned.clear(); self.owner.save()
     def game_focused(self):
         if sys.platform != "win32": return False
