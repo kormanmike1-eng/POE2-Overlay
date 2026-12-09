@@ -632,9 +632,10 @@ class Overlay(QWidget):
   return self.s.get('features',{}).get(key,True)
  def apply_features(self):
   notes,twitch=self.feature('notes'),self.feature('twitch')
-  for i,key in enumerate(('notes','notes','notes','notes','notes','twitch','macros','trade','map','decoder','flipper','price','dps')):
+  for i,key in enumerate(('notes','notes','notes','notes','notes','twitch','macros','trade','map','decoder','speedrun','flipper','price','dps')):
    self.buttons[i].setHidden(not self.feature(key))
   self.dps.set_enabled(self.feature('dps'));self.decoder.set_enabled(self.feature('decoder'))
+  if not self.feature('speedrun'):self.speedrun.hide()
   if not self.feature('price') and self.bundled_price:
    self.bundled_price.stop();self.bundled_price.hide()
   if not twitch:
@@ -777,7 +778,7 @@ class Overlay(QWidget):
   whisper_button=QPushButton('Whisper Control & Sound');whisper_button.setAutoDefault(False);whisper_button.clicked.connect(self.whisper.settings);l.addRow(whisper_button)
   dps_button=QPushButton('Weapon DPS Checker / Keybind');dps_button.setAutoDefault(False);dps_button.setEnabled(self.feature('dps'));dps_button.clicked.connect(lambda:(dlg.accept(),QTimer.singleShot(100,self.dps.open)));l.addRow(dps_button)
   l.addRow(QLabel('Enable / Disable Features (applies immediately)'));feature_boxes={}
-  for key,label in [('notes','Notes'),('twitch','Twitch player'),('macros','Chat Macros'),('trade','Live Trade'),('map','Map Timer'),('decoder','Automatic Act Decoder'),('flipper','Currency Flipper'),('price','Price Checker'),('dps','Weapon DPS Checker')]:
+  for key,label in [('notes','Notes'),('twitch','Twitch player'),('macros','Chat Macros'),('trade','Live Trade'),('map','Map Timer'),('decoder','Automatic Act Decoder'),('speedrun','Campaign Speedrun'),('flipper','Currency Flipper'),('price','Price Checker'),('dps','Weapon DPS Checker')]:
    box=QPushButton();box.setCheckable(True);box.setChecked(self.feature(key));box.setText('Enabled' if box.isChecked() else 'Disabled');box.setAutoDefault(False);box.setDefault(False);box.toggled.connect(lambda checked,b=box,k=key:self.preview_feature(k,checked,b));l.addRow(label,box);feature_boxes[key]=box
   alert_box=QPushButton();alert_box.setCheckable(True);alert_box.setChecked(bool(self.s.get('speed_alerts',False)));alert_box.setText('Enabled' if alert_box.isChecked() else 'Disabled');alert_box.setAutoDefault(False);alert_box.setDefault(False)
   def toggle_speed_alerts(checked):
@@ -785,6 +786,10 @@ class Overlay(QWidget):
    if not checked:self.speedrun.alert.hide()
    self.save()
   alert_box.toggled.connect(toggle_speed_alerts);l.addRow('Speedrun Alerts',alert_box)
+  whisper_box=QPushButton();whisper_box.setCheckable(True);whisper_box.setChecked(bool(self.whisper.config['enabled']));whisper_box.setText('Enabled' if whisper_box.isChecked() else 'Disabled');whisper_box.setAutoDefault(False);whisper_box.setDefault(False)
+  def toggle_whisper(checked):
+   self.whisper.config['enabled']=bool(checked);self.s['whisper_control']=dict(self.whisper.config);whisper_box.setText('Enabled' if checked else 'Disabled');self.whisper.apply();self.save()
+  whisper_box.toggled.connect(toggle_whisper);l.addRow('Whisper Alerts',whisper_box)
   feature_boxes['price'].toggled.connect(price_button.setEnabled)
   feature_boxes['dps'].toggled.connect(dps_button.setEnabled)
   imp.setEnabled(self.feature('notes'));trade_button.setEnabled(self.feature('trade'));macros_button.setEnabled(self.feature('macros'))
@@ -869,7 +874,7 @@ def sync_game_topmost():
  # Keep the macro preference separate from temporary focus visibility.
  bar=w.macros
  if not app.activePopupWidget() and not app.activeModalWidget():
-  if bar.data['visible'] and (game or own):
+  if w.feature('macros') and bar.data['visible'] and (game or own):
    bar.setAttribute(Qt.WA_ShowWithoutActivating,True)
    if not bar.isVisible():bar.show()
    u.SetWindowPos(int(bar.winId()),-1,0,0,0,0,0x0013)
