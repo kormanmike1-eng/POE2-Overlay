@@ -769,6 +769,7 @@ class Overlay(QWidget):
   external=QPushButton("Force Update Third-Party Data");external.setAutoDefault(False);external.clicked.connect(self.refresh_external_data);l.addRow(external)
   l.addRow(QLabel('Campaign guide and currency data refresh hourly.'))
   upd=QPushButton("Check for Updates");upd.clicked.connect(lambda:self.updater.check(True));l.addRow(upd)
+  speed_alerts=QPushButton("Speedrun Alerts");speed_alerts.clicked.connect(self.speedrun.alert_settings);l.addRow(speed_alerts)
   imp=QPushButton("Import Notes");imp.clicked.connect(self.import_notes);l.addRow(imp)
   trade_button=QPushButton("Install / Setup Chrome Trade Extension");trade_button.clicked.connect(self.install_trade_extension);l.addRow(trade_button)
   macros_button=QPushButton("Chat Macros: icons and keybinds");macros_button.clicked.connect(self.macros.configure);l.addRow(macros_button)
