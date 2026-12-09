@@ -769,7 +769,7 @@ class Overlay(QWidget):
   external=QPushButton("Force Update Third-Party Data");external.setAutoDefault(False);external.clicked.connect(self.refresh_external_data);l.addRow(external)
   l.addRow(QLabel('Campaign guide and currency data refresh hourly.'))
   upd=QPushButton("Check for Updates");upd.clicked.connect(lambda:self.updater.check(True));l.addRow(upd)
-  speed_alerts=QPushButton("Speedrun Alerts");speed_alerts.clicked.connect(self.speedrun.alert_settings);l.addRow(speed_alerts)
+  speed_alerts=QPushButton("Speedrun Alert Thresholds");speed_alerts.clicked.connect(self.speedrun.alert_settings);l.addRow(speed_alerts)
   imp=QPushButton("Import Notes");imp.clicked.connect(self.import_notes);l.addRow(imp)
   trade_button=QPushButton("Install / Setup Chrome Trade Extension");trade_button.clicked.connect(self.install_trade_extension);l.addRow(trade_button)
   macros_button=QPushButton("Chat Macros: icons and keybinds");macros_button.clicked.connect(self.macros.configure);l.addRow(macros_button)
@@ -779,6 +779,12 @@ class Overlay(QWidget):
   l.addRow(QLabel('Enable / Disable Features (applies immediately)'));feature_boxes={}
   for key,label in [('notes','Notes'),('twitch','Twitch player'),('macros','Chat Macros'),('trade','Live Trade'),('map','Map Timer'),('decoder','Automatic Act Decoder'),('flipper','Currency Flipper'),('price','Price Checker'),('dps','Weapon DPS Checker')]:
    box=QPushButton();box.setCheckable(True);box.setChecked(self.feature(key));box.setText('Enabled' if box.isChecked() else 'Disabled');box.setAutoDefault(False);box.setDefault(False);box.toggled.connect(lambda checked,b=box,k=key:self.preview_feature(k,checked,b));l.addRow(label,box);feature_boxes[key]=box
+  alert_box=QPushButton();alert_box.setCheckable(True);alert_box.setChecked(bool(self.s.get('speed_alerts',False)));alert_box.setText('Enabled' if alert_box.isChecked() else 'Disabled');alert_box.setAutoDefault(False);alert_box.setDefault(False)
+  def toggle_speed_alerts(checked):
+   self.s['speed_alerts']=bool(checked);alert_box.setText('Enabled' if checked else 'Disabled')
+   if not checked:self.speedrun.alert.hide()
+   self.save()
+  alert_box.toggled.connect(toggle_speed_alerts);l.addRow('Speedrun Alerts',alert_box)
   feature_boxes['price'].toggled.connect(price_button.setEnabled)
   feature_boxes['dps'].toggled.connect(dps_button.setEnabled)
   imp.setEnabled(self.feature('notes'));trade_button.setEnabled(self.feature('trade'));macros_button.setEnabled(self.feature('macros'))
