@@ -764,7 +764,7 @@ class Overlay(QWidget):
  def settings(self):
   existing=getattr(self,'_settings_dialog',None)
   if existing is not None and existing.isVisible():existing.reject();return
-  dlg=QDialog(self);self._settings_dialog=dlg;dlg.setStyleSheet('QDialog,QMessageBox,QInputDialog {background:#202020;color:#ffffff;} QLabel {color:#ffffff;background:transparent;} QSpinBox,QLineEdit,QPlainTextEdit,QTextEdit {background:#303030;color:#ffffff;border:1px solid #666;border-radius:3px;padding:4px;selection-background-color:#506b91;selection-color:white;} QPushButton {background:#383838;color:white;border:1px solid #555;padding:6px;} QPushButton:hover {background:#505050;}');dlg.setWindowTitle('Settings');l=QFormLayout(dlg);fields={}
+  dlg=QDialog(self);self._settings_dialog=dlg;dlg.setStyleSheet('QDialog,QMessageBox,QInputDialog {background:#202020;color:#ffffff;} QLabel {color:#ffffff;background:transparent;} QSpinBox,QLineEdit,QPlainTextEdit,QTextEdit {background:#303030;color:#ffffff;border:1px solid #666;border-radius:3px;padding:4px;selection-background-color:#506b91;selection-color:white;} QPushButton {background:#383838;color:white;border:1px solid #555;padding:6px;} QPushButton:hover {background:#505050;}');dlg.setWindowTitle('Settings');outer=QVBoxLayout(dlg);scroll=QScrollArea();scroll.setWidgetResizable(True);body=QWidget();l=QFormLayout(body);scroll.setWidget(body);outer.addWidget(scroll);dlg.resize(380,min(720,dlg.screen().availableGeometry().height()-80));fields={}
   for k,label,lo,hi,val in [('font','Font size',8,72,self.s['font'])]:
    spin=QSpinBox();spin.setRange(lo,hi);spin.setValue(int(val));l.addRow(label,spin);fields[k]=spin
   external=QPushButton("Force Update Third-Party Data");external.setAutoDefault(False);external.clicked.connect(self.refresh_external_data);l.addRow(external)
@@ -793,7 +793,7 @@ class Overlay(QWidget):
   feature_boxes['price'].toggled.connect(price_button.setEnabled)
   feature_boxes['dps'].toggled.connect(dps_button.setEnabled)
   imp.setEnabled(self.feature('notes'));trade_button.setEnabled(self.feature('trade'));macros_button.setEnabled(self.feature('macros'))
-  b=QDialogButtonBox(QDialogButtonBox.Ok|QDialogButtonBox.Cancel);b.accepted.connect(dlg.accept);b.rejected.connect(dlg.reject);l.addRow(b)
+  b=QDialogButtonBox(QDialogButtonBox.Ok|QDialogButtonBox.Cancel);b.accepted.connect(dlg.accept);b.rejected.connect(dlg.reject);outer.addWidget(b)
   dlg.setWindowModality(Qt.NonModal);dlg.setModal(False)
   def finish_settings(result):
    self._settings_dialog=None
