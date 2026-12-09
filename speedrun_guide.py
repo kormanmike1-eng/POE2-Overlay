@@ -3,6 +3,8 @@ import json
 import re
 import threading
 import time
+import sys
+from PySide6.QtGui import QFont
 import urllib.request
 from pathlib import Path
 from html import unescape
@@ -56,10 +58,17 @@ class SpeedrunGuide(QWidget):
         self.status = QLabel("Waiting for campaign area")
         self.status.setWordWrap(True)
         layout.addWidget(self.status)
-        self.alert = QLabel(); self.alert.setWordWrap(True)
-        self.alert.setStyleSheet('color:#ffcc77; font-weight:bold')
-        layout.addWidget(self.alert)
-        self.tip = QLabel(); self.tip.setWordWrap(True); layout.addWidget(self.tip)
+        self.alert = QLabel(None, Qt.Tool | Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint | Qt.WindowTransparentForInput | Qt.WindowDoesNotAcceptFocus)
+        self.alert.setAttribute(Qt.WA_TranslucentBackground, True)
+        self.alert.setAttribute(Qt.WA_ShowWithoutActivating, True)
+        self.alert.setTextFormat(Qt.PlainText)
+        self.alert.setAlignment(Qt.AlignCenter)
+        self.alert.setFont(QFont("Segoe UI", 12))
+        self.alert.setStyleSheet("QLabel {color:#ffff00;background:transparent;}")
+        self.alert_timer = QTimer(self)
+        self.alert_timer.setSingleShot(True)
+        self.alert_timer.timeout.connect(self.alert.hide)
+        self.alert.hide()
         self.tasks = QLabel()
         self.tasks.setTextFormat(Qt.PlainText)
         self.tasks.setWordWrap(True)
@@ -93,9 +102,8 @@ class SpeedrunGuide(QWidget):
         dlg = QDialog(self.owner)
         dlg.setWindowTitle("Speedrun Alerts")
         form = QFormLayout(dlg)
-        enabled = QCheckBox(); enabled.setChecked(self.owner.s.get("speed_alerts", True))
-        sound = QCheckBox(); sound.setChecked(self.owner.s.get("speed_sound", False))
-        form.addRow("Enable alerts", enabled); form.addRow("Play sound", sound)
+        enabled = QCheckBox(); enabled.setChecked(self.owner.s.get("speed_alerts", False))
+        form.addRow("Enable yellow screen alerts", enabled)
         fields = {}
         for key, label, default in (("town_warn", "Town warning (seconds)", 60),
                                     ("town_late", "Town urgent (seconds)", 120),
@@ -109,24 +117,51 @@ class SpeedrunGuide(QWidget):
         if dlg.exec() == QDialog.Accepted:
             self.owner.s.update({key: spin.value() for key, spin in fields.items()})
             self.owner.s["town_late"] = max(self.owner.s["town_warn"], self.owner.s["town_late"])
-            self.owner.s.update(speed_alerts=enabled.isChecked(), speed_sound=sound.isChecked())
+            self.owner.s.update(speed_alerts=enabled.isChecked(), speed_sound=False)
+            if not enabled.isChecked(): self.alert.hide()
             self.warned.clear(); self.owner.save()
+    def game_focused(self):
+        if sys.platform != "win32": return False
+        import ctypes
+        from ctypes import wintypes
+        user = ctypes.windll.user32
+        user.GetForegroundWindow.restype = wintypes.HWND
+        hwnd = user.GetForegroundWindow()
+        title = ctypes.create_unicode_buffer(512)
+        user.GetWindowTextW.argtypes = [wintypes.HWND, wintypes.LPWSTR, ctypes.c_int]
+        user.GetWindowTextW(hwnd, title, 512)
+        return title.value.lower().startswith("path of exile 2")
+    def show_alert(self, message):
+        if not self.owner.s.get("speed_alerts", False) or not self.game_focused(): return False
+        from PySide6.QtGui import QCursor
+        screen = QApplication.screenAt(QCursor.pos()) or QApplication.primaryScreen()
+        if not screen: return False
+        bounds = screen.geometry()
+        self.alert.setText(message)
+        self.alert.adjustSize()
+        self.alert.move(bounds.center().x() - self.alert.width() // 2, bounds.top() + 24)
+        self.alert.show()
+        self.alert.raise_()
+        self.alert_timer.start(6000)
+        return True
     def tick_alert(self, area):
+        if not self.game_focused(): self.alert.hide()
         now = time.monotonic()
         delta = min(2, max(0, now - self.last_tick))
         self.last_tick = now
         if area and area != self.alert_area:
             self.alert_area = area
+            if getattr(self, "shown_tip_zone", None) != area: self.shown_tip_zone = None
             self.area_seconds = 0
             self.warned.clear()
             delta = 0
         if not self.alert_area or not self.owner.guide.log:
-            self.alert.clear(); return
+            self.alert.hide(); return
         town = self.alert_area.lower().endswith("_town")
         self.area_seconds += delta
         if town: self.town_total += delta
-        if not self.owner.s.get("speed_alerts", True):
-            self.alert.clear(); return
+        if not self.owner.s.get("speed_alerts", False):
+            self.alert.hide(); return
         elapsed = int(self.area_seconds)
         total = int(self.town_total)
         message = ("Town" if town else "Zone") + f" {elapsed//60}:{elapsed%60:02d} | Town total {total//60}:{total%60:02d}"
@@ -141,11 +176,8 @@ class SpeedrunGuide(QWidget):
             warning = "Zone reminder: check route, required rewards and exit."
             level = "zone"
         if warning:
-            message += "\n" + warning
-            if level not in self.warned:
+            if level not in self.warned and self.show_alert(warning):
                 self.warned.add(level)
-                if self.owner.s.get("speed_sound", False): QApplication.beep()
-        self.alert.setText(message)
     def save_auto(self, enabled):
         self.owner.s["speedrun_auto"] = bool(enabled)
         self.owner.save()
@@ -156,7 +188,7 @@ class SpeedrunGuide(QWidget):
         width = min(440, limit.width())
         self.tasks.setFixedWidth(max(200, width - 48))
         height = self.tasks.heightForWidth(self.tasks.width())
-        self.resize(width, min(max(220, height + 290), int(limit.height() * 0.8)))
+        self.resize(width, min(max(220, height + 180), int(limit.height() * 0.8)))
     def reset(self):
         self.visited.clear()
         self.area_seconds = self.town_total = 0
@@ -188,7 +220,10 @@ class SpeedrunGuide(QWidget):
                 self.zone = ""
                 self.render()
         self.tick_alert(key or ("unknown" if area else None))
-        if self.alert_area == "unknown": self.alert.clear(); self.alert_area = ""
+        if key and key != getattr(self, "last_tip_zone", None):
+            self.last_tip_zone = key
+            self.render()
+        if self.alert_area == "unknown": self.alert.hide(); self.alert_area = ""
         if not self.owner.guide.log:
             self.status.setText("Waiting for POE2 Client.txt")
     def render(self):
@@ -215,7 +250,8 @@ class SpeedrunGuide(QWidget):
             "G3_6_2": "After both generators are active, consider checkpoint travel back toward the boss.",
             "G3_11": "After taking the idol, consider checkpoint to waypoint and Sunken City entrance to Ziggurat instead of a portal."
         }
-        self.tip.setText(tips.get(self.zone, "Use activated checkpoints for backtracking and refills; batch necessary town visits.") if self.zone else "")
+        if self.zone in tips and self.zone != getattr(self, "shown_tip_zone", None):
+            if self.show_alert(tips[self.zone]): self.shown_tip_zone = self.zone
         self.tasks.setText("\n\n".join(lines) or "No matching campaign tasks")
         self.fit_content()
     def fetch(self):
