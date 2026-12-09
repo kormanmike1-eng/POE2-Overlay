@@ -245,9 +245,12 @@ class SpeedrunGuide(QWidget):
             break
         tips = {
             "G1_6": "Softcore: after Una starts singing, checkpoint respawn may skip the animation.",
-            "G1_7": "Softcore: after opening the memorial gate, checkpoint respawn may shorten dialogue.",
+            "G1_7": "Softcore: after opening the memorial gate, checkpoint respawn may shorten Lachlann’s dialogue.",
             "G2_3": "Softcore: if Asala is behind at the second gate, respawn at its activated checkpoint.",
-            "G3_6_2": "After both generators are active, consider checkpoint travel back toward the boss.",
+            "G3_6_2": "Softcore: checkpoint shortcut only after placing the core. Never respawn while carrying a core.",
+            "G2_2": "Follow the paper seals to Balbala.",
+            "G2_9_1": "If you have Pounce, use it to cross the towers.",
+            "G3_12": "During the scripted wait, consider portaling to town for required tasks.",
             "G3_11": "After taking the idol, consider checkpoint to waypoint and Sunken City entrance to Ziggurat instead of a portal."
         }
         if self.zone in tips and self.zone != getattr(self, "shown_tip_zone", None):
