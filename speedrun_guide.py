@@ -8,7 +8,7 @@ from PySide6.QtGui import QFont
 import urllib.request
 from pathlib import Path
 from html import unescape
-from PySide6.QtCore import Qt, QTimer, Signal
+from PySide6.QtCore import Qt, QTimer, Signal, QPoint
 from PySide6.QtWidgets import QWidget, QVBoxLayout, QLabel, QPushButton, QScrollArea, QCheckBox, QApplication, QSpinBox, QDialog, QFormLayout, QDialogButtonBox
 from act_decoder_core import AreaLogWatcher, logged_area, resolve_area
 
@@ -31,6 +31,26 @@ def validate(data):
 
 def plain(value):
     return unescape(re.sub(r"<[^>]*>", " ", str(value)))
+
+class AlertPreview(QLabel):
+    def __init__(self, owner):
+        super().__init__("Test alert: drag me to your preferred position", None,
+                         Qt.Tool | Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint)
+        self.owner = owner
+        self.setAttribute(Qt.WA_TranslucentBackground, True)
+        self.setFont(QFont("Segoe UI", 12))
+        self.setStyleSheet("QLabel {color:#ffff00;background:transparent;}")
+        self.setCursor(Qt.SizeAllCursor)
+        self.adjustSize()
+        self.drag_offset = None
+    def mousePressEvent(self, event):
+        if event.button() == Qt.LeftButton:
+            self.drag_offset = event.globalPosition().toPoint() - self.pos()
+    def mouseMoveEvent(self, event):
+        if self.drag_offset is not None and event.buttons() & Qt.LeftButton:
+            self.move(event.globalPosition().toPoint() - self.drag_offset)
+    def mouseReleaseEvent(self, event):
+        self.drag_offset = None
 
 class SpeedrunGuide(QWidget):
     updated = Signal(object, str)
@@ -99,6 +119,9 @@ class SpeedrunGuide(QWidget):
         self.hourly.start(3600000)
         QTimer.singleShot(0, self.fetch)
     def alert_settings(self):
+        if getattr(self, "_alert_dialog", None):
+            self._alert_dialog.raise_()
+            return
         dlg = QDialog(self.owner)
         dlg.setWindowTitle("Speedrun Alerts")
         form = QFormLayout(dlg)
@@ -109,13 +132,38 @@ class SpeedrunGuide(QWidget):
             spin = QSpinBox(); spin.setRange(15, 3600)
             spin.setValue(int(self.owner.s.get(key, default)))
             form.addRow(label, spin); fields[key] = spin
+        preview = AlertPreview(self.owner)
+        preview.setWindowModality(Qt.NonModal)
+        preview.move(self.alert_position(preview))
+        test = QPushButton("Test / Move Alert")
+        test.setAutoDefault(False)
+        def show_preview():
+            preview.show()
+            preview.raise_()
+        test.clicked.connect(show_preview)
+        form.addRow(test)
+        form.addRow(QLabel("Drag the yellow test text, then press OK to save."))
+        reset_position = QPushButton("Reset Alert Position")
+        reset_position.setAutoDefault(False)
+        reset_position.clicked.connect(lambda: preview.move(self.alert_position(preview, True)))
+        form.addRow(reset_position)
         buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
         buttons.accepted.connect(dlg.accept); buttons.rejected.connect(dlg.reject)
         form.addRow(buttons)
-        if dlg.exec() == QDialog.Accepted:
-            self.owner.s.update({key: spin.value() for key, spin in fields.items()})
-            self.owner.s["town_late"] = max(self.owner.s["town_warn"], self.owner.s["town_late"])
-            self.warned.clear(); self.owner.save()
+        # Modeless preview must remain interactive while the settings dialog is open.
+        dlg.setWindowModality(Qt.NonModal)
+        def finish(result):
+            if result == QDialog.Accepted:
+                center = preview.geometry().center()
+                self.owner.s["speed_alert_position"] = [center.x(), center.y()]
+                self.owner.s.update({key: spin.value() for key, spin in fields.items()})
+                self.owner.s["town_late"] = max(self.owner.s["town_warn"], self.owner.s["town_late"])
+                self.warned.clear(); self.owner.save()
+            preview.close(); preview.deleteLater(); dlg.deleteLater()
+            self._alert_dialog = None
+        self._alert_dialog = dlg
+        dlg.finished.connect(finish)
+        dlg.show()
     def game_focused(self):
         if sys.platform != "win32": return False
         import ctypes
@@ -127,6 +175,16 @@ class SpeedrunGuide(QWidget):
         user.GetWindowTextW.argtypes = [wintypes.HWND, wintypes.LPWSTR, ctypes.c_int]
         user.GetWindowTextW(hwnd, title, 512)
         return title.value.lower().startswith("path of exile 2")
+    def alert_position(self, widget, reset=False):
+        from PySide6.QtGui import QCursor
+        saved = None if reset else self.owner.s.get("speed_alert_position")
+        if isinstance(saved, list) and len(saved) == 2:
+            center = QPoint(int(saved[0]), int(saved[1]))
+            if QApplication.screenAt(center):
+                return QPoint(center.x() - widget.width() // 2, center.y() - widget.height() // 2)
+        screen = QApplication.screenAt(QCursor.pos()) or QApplication.primaryScreen()
+        bounds = screen.geometry()
+        return QPoint(bounds.center().x() - widget.width() // 2, bounds.top() + 24)
     def show_alert(self, message):
         if not self.owner.s.get("speed_alerts", False) or not self.game_focused(): return False
         from PySide6.QtGui import QCursor
@@ -135,7 +193,7 @@ class SpeedrunGuide(QWidget):
         bounds = screen.geometry()
         self.alert.setText(message)
         self.alert.adjustSize()
-        self.alert.move(bounds.center().x() - self.alert.width() // 2, bounds.top() + 24)
+        self.alert.move(self.alert_position(self.alert))
         self.alert.show()
         self.alert.raise_()
         self.alert_timer.start(6000)
