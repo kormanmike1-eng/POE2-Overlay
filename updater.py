@@ -1,6 +1,6 @@
 import hashlib,json,re,subprocess,tempfile,urllib.request
 from pathlib import Path
-from PySide6.QtCore import QObject,Signal
+from PySide6.QtCore import QObject,Signal,QTimer
 from PySide6.QtWidgets import QMessageBox
 import threading
 VERSION=142
@@ -8,7 +8,7 @@ REPO='kormanmike1-eng/POE2-Overlay'
 class Updater(QObject):
     result=Signal(object,bool)
     def __init__(self,parent):
-        super().__init__(parent);self.parent=parent;self.busy=False;self.result.connect(self.done)
+        super().__init__(parent);self.parent=parent;self.busy=False;self.result.connect(self.done);self.available=None;self.hourly=QTimer(self);self.hourly.timeout.connect(self.check);self.hourly.start(3600000)
     def check(self,manual=False):
         if self.busy:return
         self.busy=True
@@ -29,6 +29,11 @@ class Updater(QObject):
         n,a=value
         if n<=VERSION or not a:
             if manual:QMessageBox.information(self.parent,'Updates','No newer installer available.')
+            return
+        self.available=n
+        if not manual:
+            return
+        if QMessageBox.question(self.parent,'Update available',f'Yogiz v{n} is ready. Install now? The overlay will close for installation.',QMessageBox.Yes|QMessageBox.No,QMessageBox.No)!=QMessageBox.Yes:
             return
         try:
             digest=a.get('digest','') or ''
