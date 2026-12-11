@@ -1,8 +1,8 @@
 {
   "meta": {
-    "patch": "0.5.5 (Forbidden Rites)",
-    "league": "0.5.5",
-    "updated": "2026-09-30",
+    "patch": "1.0 (Conquerors of Wraeclast)",
+    "league": "1.0",
+    "updated": "2026-12-11",
     "source": "https://poe2speedrun.malura.de/"
   },
   "acts": [
@@ -51,14 +51,25 @@
       }
     },
     {
-      "id": "interludes",
+      "id": "act5",
       "short": {
-        "de": "Interludes",
-        "en": "Interludes"
+        "de": "Akt 5",
+        "en": "Act 5"
       },
       "title": {
-        "de": "Interludes 1-3 (Level ~50 -> 56-60)",
-        "en": "Interludes 1-3 (level ~50 -> 56-60)"
+        "de": "Akt 5: Oriath (Zonen 54 -> 60)",
+        "en": "Act 5: Oriath (zones 54 -> 60)"
+      }
+    },
+    {
+      "id": "act6",
+      "short": {
+        "de": "Akt 6",
+        "en": "Act 6"
+      },
+      "title": {
+        "de": "Akt 6: Der Albtraum (Zonen 61 -> 64)",
+        "en": "Act 6: The Nightmare (zones 61 -> 64)"
       }
     },
     {
@@ -94,6 +105,10 @@
         {
           "de": "Über 35 Leben bleiben, dann überlebst du seinen Slam.",
           "en": "Stay above 35 life and his slam won't kill you."
+        },
+        {
+          "de": "**Liga:** Vor Clearfell **Varric** befreien (Conquerors of Wraeclast). Ob das Pflicht ist, im Spiel prüfen.",
+          "en": "**League:** free **Varric** before Clearfell (Conquerors of Wraeclast). Check in game whether it is required."
         }
       ],
       "quest": {
@@ -181,8 +196,8 @@
           "en": "The 4 POIs form a **diamond**: Witch Hut, Grim Tangle entrance, Tree of Souls, Brambleghast. Once you know two, you know where the others are."
         },
         {
-          "de": "Den Pilzen zum **Grim-Tangle**-Eingang folgen, kurz rein und dort den Waypoint aktivieren.",
-          "en": "Follow the mushrooms to the **Grim Tangle** entrance, step in briefly and activate its Waypoint."
+          "de": "Den Pilzen zum **Grim-Tangle**-Eingang folgen und dort den Checkpoint holen.",
+          "en": "Follow the mushrooms to the **Grim Tangle** entrance and grab the checkpoint there."
         },
         {
           "de": "**Witch Hut** (optional): der Kessel gibt Medium Life + Mana Flask, auch ohne Kill. **Areagne, Forgotten Witch** droppt ein Support-Gem: vorher Respawn at Checkpoint, dann stehen keine Monster in der Nähe.",
@@ -279,8 +294,8 @@
         "en": "Break the **3 Runic Seals** at the Tree of Souls with the Runed Spikes"
       },
       "hint": {
-        "de": "Una am Baum überspringen: Portal in die Stadt, dort **Una** ansprechen, dann WP nach The Grim Tangle.",
-        "en": "Skip Una at the tree: portal to town, talk to **Una** there, then WP to The Grim Tangle."
+        "de": "Danach per Checkpoint-Reise in The Grim Tangle: seit 1.0 ohne Umweg über die Stadt (Exile-UI 1.0).",
+        "en": "Then checkpoint-travel to The Grim Tangle: since 1.0 without a detour to town (Exile-UI 1.0)."
       },
       "notes": [],
       "quest": {
@@ -390,8 +405,8 @@
       },
       "notes": [
         {
-          "de": "**Count Lachlann's Ring** liegen lassen: spart die Cutscene bei Una. Den Hooded One schaltest du am Aktende ohnehin frei.",
-          "en": "Leave **Count Lachlann's Ring** on the ground: saves the cutscene with Una. You unlock the Hooded One at the end of the act anyway."
+          "de": "**Count Lachlann's Ring:** beim League Start mitnehmen (Exile-UI 1.0): seit 1.0 startet **Finding the Forge** (Salvage Bench) erst, wenn der Hooded One in Clearfell geheilt ist. Liegen lassen nur im Twink-Run, spart die Cutscene bei Una.",
+          "en": "**Count Lachlann's Ring:** take it on a league start (Exile-UI 1.0): since 1.0 **Finding the Forge** (Salvage Bench) only starts once the Hooded One is healed in Clearfell. Leave it only in a twink run, it saves the cutscene with Una."
         },
         {
           "de": "Lachlann droppt ein **Level-3-Skill-Gem**.",
@@ -687,6 +702,10 @@
         {
           "de": "**Speed-Reihenfolge:** Geonor zuerst töten, während sein Dialog läuft mit dem Aufzug hoch, per Checkpoint zu Candlemass, dann zurück zu Geonors Loot.",
           "en": "**Speed order:** kill Geonor first, while his dialogue plays take the lift up, checkpoint to Candlemass, then back to Geonor's loot."
+        },
+        {
+          "de": "Geonor in der Arenamitte halten: dann kommt seine Nebel-Phase seltener (Angormus).",
+          "en": "Keep Geonor in the middle of the arena: then his mist phase comes less often (Angormus)."
         }
       ],
       "quest": {
@@ -2246,8 +2265,8 @@
           "en": "**3 weapon pieces** needed. The island boss holding Matiki does not count: Matiki sits with a different one of the 4 bosses each league."
         },
         {
-          "de": "**Diesen Patch hält Diamora Matiki:** Pflicht sind **Krutog, Prisoner, Scourge of the Skies**. Whakapanu/Singing Caverns nur für die Buffs.",
-          "en": "**This patch Diamora holds Matiki:** required are **Krutog, Prisoner, Scourge of the Skies**. Whakapanu/Singing Caverns only for the buffs."
+          "de": "**1.0:** Wer Matiki festhält, ist noch unbekannt (Exile-UI 1.0: in jeder Boss-Arena nachsehen; poe2db nennt Krutog, ungeprüft). Der Boss mit Matiki zählt nicht, die anderen 3 sind Pflicht.",
+          "en": "**1.0:** who holds Matiki is still unknown (Exile-UI 1.0: check every boss arena; poe2db names Krutog, unchecked). The boss with Matiki does not count, the other 3 are required."
         },
         {
           "de": "Torn Map Pieces (Plunder's Point) ignorieren.",
@@ -2300,8 +2319,8 @@
       ],
       "level": null,
       "text": {
-        "de": "**Krutog** töten -> Waffenteil 1/3",
-        "en": "Kill **Krutog** -> weapon piece 1/3"
+        "de": "**Krutog** töten -> Waffenteil (oder Matiki)",
+        "en": "Kill **Krutog** -> weapon piece (or Matiki)"
       },
       "hint": {
         "de": "Dem Lavafluss flussaufwärts folgen. Beim Slam zwischen seinen Beinen durchrollen.",
@@ -2429,8 +2448,8 @@
       ],
       "level": null,
       "text": {
-        "de": "**The Prisoner** töten -> Waffenteil 2/3",
-        "en": "Kill **The Prisoner** -> weapon piece 2/3"
+        "de": "**The Prisoner** töten -> Waffenteil (oder Matiki)",
+        "en": "Kill **The Prisoner** -> weapon piece (or Matiki)"
       },
       "hint": {
         "de": "Der Außenwand auf der Meerseite folgen, sie führt direkt zum Boss.",
@@ -2468,8 +2487,8 @@
       ],
       "level": null,
       "text": {
-        "de": "**Scourge of the Skies** töten -> Waffenteil 3/3",
-        "en": "Kill **Scourge of the Skies** -> weapon piece 3/3"
+        "de": "**Scourge of the Skies** töten -> Waffenteil (oder Matiki)",
+        "en": "Kill **Scourge of the Skies** -> weapon piece (or Matiki)"
       },
       "hint": {
         "de": "Bis ans Ende der Zone laufen.",
@@ -2505,8 +2524,8 @@
       },
       "notes": [
         {
-          "de": "Diesen Patch hält Diamora Matiki: beide Zonen sind deshalb optional.",
-          "en": "This patch Diamora holds Matiki: both zones are optional for that reason."
+          "de": "Bis 0.5.5 hielt Diamora Matiki, dann sind Whakapanu und Singing Caverns optional. In 1.0 in der Arena nachsehen: hält ein anderer Boss Matiki, ist Diamora Pflicht.",
+          "en": "Up to 0.5.5 Diamora held Matiki, making Whakapanu and Singing Caverns optional. In 1.0 check the arena: if another boss holds Matiki, Diamora is required."
         },
         {
           "de": "Speedrunner skippen die Hai-Arena: der Buff ist die Zeit kaum wert.",
@@ -2536,8 +2555,8 @@
       ],
       "level": null,
       "text": {
-        "de": "**Diamora** töten -> **Matiki** befreien",
-        "en": "Kill **Diamora** -> free **Matiki**"
+        "de": "**Diamora** töten -> Waffenteil (oder Matiki)",
+        "en": "Kill **Diamora** -> weapon piece (or Matiki)"
       },
       "hint": {
         "de": "Der Singstimme folgen. Kälte-Resi anziehen.",
@@ -2545,8 +2564,8 @@
       },
       "notes": [
         {
-          "de": "Diesen Patch hält Diamora Matiki: beide Zonen sind deshalb optional.",
-          "en": "This patch Diamora holds Matiki: both zones are optional for that reason."
+          "de": "Bis 0.5.5 hielt Diamora Matiki, dann sind Whakapanu und Singing Caverns optional. In 1.0 in der Arena nachsehen: hält ein anderer Boss Matiki, ist Diamora Pflicht.",
+          "en": "Up to 0.5.5 Diamora held Matiki, making Whakapanu and Singing Caverns optional. In 1.0 check the arena: if another boss holds Matiki, Diamora is required."
         },
         {
           "de": "Matiki ansprechen, zurück zum Schiff, Matiki erneut ansprechen -> Segeln zum **Eye of Hinekora**.",
@@ -2830,8 +2849,8 @@
       ],
       "level": null,
       "text": {
-        "de": "**Hooded One** ansprechen -> Interludes offen",
-        "en": "Talk to the **Hooded One** -> Interludes unlocked"
+        "de": "**Hooded One** ansprechen -> Akt 5 (Oriath)",
+        "en": "Talk to the **Hooded One** -> Act 5 (Oriath)"
       },
       "hint": null,
       "notes": [
@@ -2851,676 +2870,560 @@
     },
     {
       "act": 4,
-      "zone": "The Khari Bazaar",
-      "tags": [
-        "must",
-        "town"
-      ],
-      "level": "~50",
-      "text": {
-        "de": "**Asala** und **Zarka** ansprechen, Nordost-Ausgang nehmen",
-        "en": "Talk to **Asala** and **Zarka**, take the north-east exit"
-      },
-      "hint": {
-        "de": "Interlude 2, Teil 1. Anreise: Hooded One in Kingsmarch -> Vastiri.",
-        "en": "Interlude 2, part 1. Getting here: Hooded One in Kingsmarch -> Vastiri."
-      },
-      "notes": [],
-      "quest": {
-        "de": "Rekrutiert die Maraketh",
-        "en": "Recruit the Maraketh"
-      }
-    },
-    {
-      "act": 4,
-      "zone": "Skullmaw Stairway",
-      "tags": [
-        "buff",
-        "optional"
-      ],
-      "level": null,
-      "text": {
-        "de": "**Molten One's Gift** nehmen -> **+5% max. Leben**",
-        "en": "Take **Molten One's Gift** -> **+5% max. life**"
-      },
-      "hint": {
-        "de": "Khari Crossing: nach Norden, an der Wand links zum Molten Shrine, runter in die Stairway, Gegner räumen.",
-        "en": "Khari Crossing: go north, left along the wall to the Molten Shrine, down into the Stairway, clear the monsters."
-      },
-      "notes": [
-        {
-          "de": "Danach **Respawn at Checkpoint**: bringt dich zurück in die Khari Crossing.",
-          "en": "Afterwards **Respawn at Checkpoint**: takes you back to the Khari Crossing."
-        }
-      ],
-      "quest": null
-    },
-    {
-      "act": 4,
-      "zone": "The Galai Gates",
-      "tags": [
-        "tip"
-      ],
-      "level": null,
-      "text": {
-        "de": "Nur den **Waypoint** holen, zurück in die Khari Crossing",
-        "en": "Just grab the **waypoint**, go back to the Khari Crossing"
-      },
-      "hint": {
-        "de": "In der Khari Crossing an der Westwand entlang.",
-        "en": "In the Khari Crossing, follow the west wall."
-      },
-      "notes": [
-        {
-          "de": "**Vornas** erst später töten (nach Elzarah).",
-          "en": "Kill **Vornas** later (after Elzarah)."
-        }
-      ],
-      "quest": {
-        "de": "Rekrutiert die Maraketh",
-        "en": "Recruit the Maraketh"
-      }
-    },
-    {
-      "act": 4,
-      "zone": "The Khari Crossing",
-      "tags": [
-        "buff",
-        "boss",
-        "optional"
-      ],
-      "level": null,
-      "text": {
-        "de": "**Akthi & Anundr** töten -> Risu: **+2 Passive-Punkte (+2 Waffenset-Punkte)**",
-        "en": "Kill **Akthi & Anundr** -> Risu: **+2 passive points (+2 weapon set points)**"
-      },
-      "hint": {
-        "de": "Per Checkpoint zum Stadteingang, von dort nach Osten zur Arena. Danach Portal in den Bazaar, Buch bei **Risu** holen.",
-        "en": "Checkpoint to the town entrance, from there east to the arena. Then portal to the Bazaar, get the book from **Risu**."
-      },
-      "notes": [
-        {
-          "de": "**Torbik** (Händler im Wagen mit Checkpoint, Nordosten der Zone): erst die Angreifer töten. Verkauft Caster-Waffen, Sceptres und Schmuck.",
-          "en": "**Torbik** (vendor in a wagon with a checkpoint, north-east of the zone): kill his attackers first. Sells caster weapons, sceptres and jewellery."
-        }
-      ],
-      "quest": {
-        "de": "Den Weg frei machen",
-        "en": "Clearing the Way"
-      }
-    },
-    {
-      "act": 4,
-      "zone": "Pools of Khatal",
-      "tags": [
-        "must"
-      ],
-      "level": null,
-      "text": {
-        "de": "**Waypoint** aktivieren, per WP zurück in den Khari Bazaar",
-        "en": "Activate the **waypoint**, WP back to the Khari Bazaar"
-      },
-      "hint": {
-        "de": "Bazaar: Südwest-Ausgang, in der Khari Crossing nach Westen.",
-        "en": "Bazaar: south-west exit, then west through the Khari Crossing."
-      },
-      "notes": [
-        {
-          "de": "Im Bazaar: **Hooded One -> Mount Kriar** (Interlude 3).",
-          "en": "In the Bazaar: **Hooded One -> Mount Kriar** (Interlude 3)."
-        },
-        {
-          "de": "Der Quest-Schritt Tower of Ab Binayi / Wayfinder ist nur Wegweiser: direkt nach Westen laufen.",
-          "en": "The quest step Tower of Ab Binayi / Wayfinder only shows the way: run straight west."
-        }
-      ],
-      "quest": {
-        "de": "Rekrutiert die Maraketh",
-        "en": "Recruit the Maraketh"
-      }
-    },
-    {
-      "act": 4,
-      "zone": "The Glade -> Ashen Forest",
-      "tags": [
-        "must"
-      ],
-      "level": "~51",
-      "text": {
-        "de": "Durch den **Ashen Forest** nach **Kriar Village**",
-        "en": "Through the **Ashen Forest** to **Kriar Village**"
-      },
-      "hint": {
-        "de": "Interlude 3. Ashen Forest hat keinen Waypoint.",
-        "en": "Interlude 3. Ashen Forest has no waypoint."
-      },
-      "notes": [
-        {
-          "de": "Optional: **Ancient Monument** (Checkpoint) = Uncut Skill Gem Level 14.",
-          "en": "Optional: **Ancient Monument** (checkpoint) = level 14 Uncut Skill Gem."
-        }
-      ],
-      "quest": {
-        "de": "Rekrutiert die Vaal",
-        "en": "Recruit the Vaal"
-      }
-    },
-    {
-      "act": 4,
-      "zone": "Kriar Village",
-      "tags": [
-        "must",
-        "buff",
-        "boss"
-      ],
-      "level": null,
-      "text": {
-        "de": "**Lythara** töten -> **+40 Spirit**",
-        "en": "Kill **Lythara** -> **+40 Spirit**"
-      },
-      "hint": {
-        "de": "Bei halber HP stunnen und im Stun-Fenster umhauen. Sie wird mit der Zeit durch Wisps stärker: bursten.",
-        "en": "Stun her at half HP and finish her in the stun window. Wisps empower her over time: burst her."
-      },
-      "notes": [
-        {
-          "de": "**Gemcrust Skull** rechtsklicken: +40 Spirit + Uncut Spirit Gem Level 14.",
-          "en": "Right-click the **Gemcrust Skull**: +40 Spirit + level 14 Uncut Spirit Gem."
-        }
-      ],
-      "quest": {
-        "de": "Rekrutiert die Vaal",
-        "en": "Recruit the Vaal"
-      }
-    },
-    {
-      "act": 4,
-      "zone": "Glacial Tarn -> Howling Caves",
-      "tags": [
-        "buff",
-        "boss",
-        "optional"
-      ],
-      "level": null,
-      "text": {
-        "de": "**Abominable Yeti** töten -> Hilda: **+2 Passive-Punkte (+2 Waffenset-Punkte)**",
-        "en": "Kill the **Abominable Yeti** -> Hilda: **+2 passive points (+2 weapon set points)**"
-      },
-      "hint": {
-        "de": "Glacial Tarn: an der Ostwand (rechts) zu den Howling Caves.",
-        "en": "Glacial Tarn: follow the east (right) wall to the Howling Caves."
-      },
-      "notes": [
-        {
-          "de": "**Icy Tusks** aufheben, Portal in The Glade, bei **Hilda** abgeben, per WP zurück in den Glacial Tarn.",
-          "en": "Pick up the **Icy Tusks**, portal to The Glade, hand them to **Hilda**, WP back to the Glacial Tarn."
-        }
-      ],
-      "quest": {
-        "de": "Heulende Winde",
-        "en": "Howling Winds"
-      }
-    },
-    {
-      "act": 4,
-      "zone": "Glacial Tarn",
+      "zone": "Oriath Harbour",
       "tags": [
         "must",
         "boss"
       ],
-      "level": null,
+      "level": "54",
       "text": {
-        "de": "**Rakkar** töten -> Kriar Peaks",
-        "en": "Kill **Rakkar** -> Kriar Peaks"
+        "de": "**Odyg, the Watch Sergeant** töten",
+        "en": "Kill **Odyg, the Watch Sergeant**"
       },
       "hint": {
-        "de": "An der Nordwestwand entlang: Rakkar bewacht den Eingang zu den Kriar Peaks.",
-        "en": "Follow the north-west wall: Rakkar guards the entrance to the Kriar Peaks."
-      },
-      "notes": [],
-      "quest": {
-        "de": "Rekrutiert die Vaal",
-        "en": "Recruit the Vaal"
-      }
-    },
-    {
-      "act": 4,
-      "zone": "Kriar Peaks",
-      "tags": [
-        "must",
-        "gear"
-      ],
-      "level": null,
-      "text": {
-        "de": "**Elder Madox** ansprechen -> **1 Unique nach Wahl**",
-        "en": "Talk to **Elder Madox** -> **1 Unique of your choice**"
-      },
-      "hint": {
-        "de": "Seitenweg am Zonenrand, von Eulen markiert. Am Ende mit der Plattform runter in die Etched Ravine.",
-        "en": "Side path at the zone edge, marked by owls. At the end take the platform down into the Etched Ravine."
+        "de": "Landeinwärts zu den City Walls, den **Stranded Man** befreien, **Cedrus** ansprechen. Odyg steht vor Cedrus' Hideaway.",
+        "en": "Head inland to the City Walls, free the **Stranded Man**, talk to **Cedrus**. Odyg stands in front of Cedrus' Hideaway."
       },
       "notes": [
         {
-          "de": "**Minimal:** Nur durchlaufen, Elder Madox ist optional.",
-          "en": "**Minimal:** Just run through, Elder Madox is optional."
-        }
-      ],
-      "quest": {
-        "de": "Rekrutiert die Vaal",
-        "en": "Recruit the Vaal"
-      }
-    },
-    {
-      "act": 4,
-      "zone": "Etched Ravine",
-      "tags": [
-        "must",
-        "boss"
-      ],
-      "level": null,
-      "text": {
-        "de": "**Stormgore** töten -> Cuachic Vault",
-        "en": "Kill **Stormgore** -> Cuachic Vault"
-      },
-      "hint": {
-        "de": "Bewacht den Eingang zur Vault. Slams per Dodge-Roll durchrollen.",
-        "en": "Guards the entrance to the Vault. Roll through his slams."
-      },
-      "notes": [],
-      "quest": {
-        "de": "Rekrutiert die Vaal",
-        "en": "Recruit the Vaal"
-      }
-    },
-    {
-      "act": 4,
-      "zone": "The Cuachic Vault",
-      "tags": [
-        "must",
-        "boss",
-        "warn"
-      ],
-      "level": null,
-      "text": {
-        "de": "**Zolin & Zelina** töten, dann **Doryani beschwören und ansprechen**",
-        "en": "Kill **Zolin & Zelina**, then **summon and talk to Doryani**"
-      },
-      "hint": {
-        "de": "**Zelina zuerst**: ihre Klaue macht starken Bleed, Staunching Charm tragen.",
-        "en": "**Zelina first**: her claw causes heavy bleed, wear a Staunching Charm."
-      },
-      "notes": [
-        {
-          "de": "Ohne das Doryani-Gespräch ist das Interlude nicht abgeschlossen.",
-          "en": "Without talking to Doryani the Interlude is not completed."
+          "de": "**Stand Release-Tag:** Zonen, Bosse und Quest-Schritte aus den poe2db-Daten zu 1.0, Laufwege und Pflicht/optional noch nicht im Spiel geprüft.",
+          "en": "**Release-day state:** zones, bosses and quest steps from the poe2db data for 1.0, paths and required/optional not yet checked in game."
         },
         {
-          "de": "Danach direkt per WP zu den **Pools of Khatal**: Waypoints gehen interlude-übergreifend.",
-          "en": "Then WP straight to the **Pools of Khatal**: waypoints work across Interludes."
-        }
-      ],
-      "quest": {
-        "de": "Rekrutiert die Vaal",
-        "en": "Recruit the Vaal"
-      }
-    },
-    {
-      "act": 4,
-      "zone": "Sel Khari Sanctuary",
-      "tags": [
-        "must",
-        "boss"
-      ],
-      "level": "~54",
-      "text": {
-        "de": "**Elzarah** töten, dann **Asala** ansprechen",
-        "en": "Kill **Elzarah**, then talk to **Asala**"
-      },
-      "hint": {
-        "de": "Interlude 2, Teil 2. Von den Pools of Khatal weiter in die Sanctuary.",
-        "en": "Interlude 2, part 2. From the Pools of Khatal on into the Sanctuary."
-      },
-      "notes": [
-        {
-          "de": "Optional: **Yoon's** und **Rangeen's Barya** (findest du beim Durchlaufen) in die zwei Sockel am Rand -> 2 Wünsche: Rare-Ring, -Amulett oder -Jewel.",
-          "en": "Optional: put **Yoon's** and **Rangeen's Barya** (found on the way) into the two pedestals at the edge -> 2 wishes: rare ring, amulet or jewel."
+          "de": "Preview (ExileCon): Akt 5 startet auf einem Boot, du senkst die Hafenkette von innen.",
+          "en": "Preview (ExileCon): Act 5 starts on a boat, you lower the harbour chain from the inside."
         },
         {
-          "de": "Droppt Elzarah eine **Level-60-Barya**: aufheben für die 3. Ascendancy.",
-          "en": "If Elzarah drops a **level 60 Barya**: keep it for the 3rd ascendancy."
-        },
-        {
-          "de": "**Minimal:** Elzarah und Asala sind Pflicht, die Baryas optional.",
-          "en": "**Minimal:** Elzarah and Asala are required, the Baryas optional."
+          "de": "Resis vorher auffüllen: die Zonen starten bei Area-Level 54.",
+          "en": "Top up resistances first: the zones start at area level 54."
         }
       ],
       "quest": {
-        "de": "Rekrutiert die Maraketh",
-        "en": "Recruit the Maraketh"
+        "de": "The Siege of Oriath",
+        "en": "The Siege of Oriath"
       }
     },
     {
       "act": 4,
-      "zone": "The Galai Gates",
-      "tags": [
-        "must",
-        "boss"
-      ],
-      "level": null,
-      "text": {
-        "de": "**Vornas** töten -> Qimah",
-        "en": "Kill **Vornas** -> Qimah"
-      },
-      "hint": {
-        "de": "Portal in den Bazaar, per WP zu den Galai Gates. Vornas: Physisch + Blitz.",
-        "en": "Portal to the Bazaar, WP to the Galai Gates. Vornas: physical + lightning."
-      },
-      "notes": [
-        {
-          "de": "Nach Interlude 3 sind die Zonen hier Level 60: Resi-Malus -50%. Resis checken.",
-          "en": "After Interlude 3 the zones here are level 60: resistance penalty -50%. Check your resistances."
-        }
-      ],
-      "quest": {
-        "de": "Rekrutiert die Maraketh",
-        "en": "Recruit the Maraketh"
-      }
-    },
-    {
-      "act": 4,
-      "zone": "Qimah",
-      "tags": [
-        "must",
-        "buff"
-      ],
-      "level": null,
-      "text": {
-        "de": "**Boon** an den Seven Pillars wählen, **Jado** beschwören",
-        "en": "Pick a **boon** at the Seven Pillars, summon **Jado**"
-      },
-      "hint": {
-        "de": "Pillars: Seitenraum mit Checkpoint, am Nordrand oder südöstlich vom Arena-Eingang. Jado am Zeremonieplatz, er öffnet das Qimah Reservoir.",
-        "en": "Pillars: side room with a checkpoint, at the north edge or south-east of the arena entrance. Jado at the ceremony site, he opens the Qimah Reservoir."
-      },
-      "notes": [
-        {
-          "de": "**Tabana's**: +5% alle Ele-Resis. **Orbala's**: 3% Movespeed. Sonst: Kochai's +5 Attribute, Halani's 12% Cooldown Recovery, Ahkeli's 15% Defences, Galai's 20% Presence. Jederzeit wechselbar.",
-          "en": "**Tabana's**: +5% all elemental resistances. **Orbala's**: 3% movement speed. Others: Kochai's +5 attributes, Halani's 12% cooldown recovery, Ahkeli's 15% defences, Galai's 20% presence. Can be changed any time."
-        },
-        {
-          "de": "**Alima's** (+5% XP) dreht alle sechs anderen Boons ins Negative: nicht nehmen.",
-          "en": "**Alima's** (+5% XP) inverts all six other boons: do not take it."
-        },
-        {
-          "de": "**Minimal:** Jado ist Pflicht, der Boon optional.",
-          "en": "**Minimal:** Jado is required, the boon optional."
-        }
-      ],
-      "quest": {
-        "de": "Rekrutiert die Maraketh",
-        "en": "Recruit the Maraketh"
-      }
-    },
-    {
-      "act": 4,
-      "zone": "Qimah Reservoir",
-      "tags": [
-        "must",
-        "boss",
-        "warn"
-      ],
-      "level": null,
-      "text": {
-        "de": "**Azmadi** töten, **Grand Barya** benutzen, **Jado** ansprechen",
-        "en": "Kill **Azmadi**, use the **Grand Barya**, talk to **Jado**"
-      },
-      "hint": {
-        "de": "Lange Kombos: durchrollen und nur im Fenster Schaden machen, oder direkt bursten.",
-        "en": "Long combos: roll through them and only deal damage in the window, or burst him down."
-      },
-      "notes": [
-        {
-          "de": "Optional: 2 **Vials of Sacred Water** (droppen von Monstern) in die Sacred Wells -> je 1 zufällige Currency.",
-          "en": "Optional: 2 **Vials of Sacred Water** (monster drops) into the Sacred Wells -> 1 random currency each."
-        },
-        {
-          "de": "Danach Portal in den Bazaar: **Hooded One -> Ogham** (Interlude 1).",
-          "en": "Then portal to the Bazaar: **Hooded One -> Ogham** (Interlude 1)."
-        }
-      ],
-      "quest": {
-        "de": "Rekrutiert die Maraketh",
-        "en": "Recruit the Maraketh"
-      }
-    },
-    {
-      "act": 4,
-      "zone": "The Refuge -> Scorched Farmlands",
-      "tags": [
-        "must",
-        "boss"
-      ],
-      "level": "~57",
-      "text": {
-        "de": "**Isolde & Heldra** töten -> Stones of Serle",
-        "en": "Kill **Isolde & Heldra** -> Stones of Serle"
-      },
-      "hint": {
-        "de": "Interlude 1. Zuerst den Checkpoint an der Dunkelheitswand holen, dann die beiden suchen. Isolde: Kälte, Heldra: Feuer.",
-        "en": "Interlude 1. First grab the checkpoint at the wall of darkness, then find the two. Isolde: cold, Heldra: fire."
-      },
-      "notes": [
-        {
-          "de": "Zonen hier sind jetzt Level 62-64: Resi-Malus -50%. Resis vorher auffüllen.",
-          "en": "Zones here are now level 62-64: resistance penalty -50%. Top up resistances beforehand."
-        },
-        {
-          "de": "Optional: Uncut Skill Gem an einer Leiche am Weg (Checkpoint).",
-          "en": "Optional: Uncut Skill Gem on a corpse by the road (checkpoint)."
-        }
-      ],
-      "quest": {
-        "de": "Rekrutiert die Ezomyten",
-        "en": "Recruit the Ezomytes"
-      }
-    },
-    {
-      "act": 4,
-      "zone": "Stones of Serle",
-      "tags": [
-        "must",
-        "boss"
-      ],
-      "level": null,
-      "text": {
-        "de": "**6 Megalithen** aktivieren, dann **Siora** töten",
-        "en": "Activate the **6 megaliths**, then kill **Siora**"
-      },
-      "hint": {
-        "de": "Megalithen stehen am Zonenrand, Siora im Steinkreis in der Mitte. Verdunkelt sie die Arena: zum leuchtenden Megalith laufen.",
-        "en": "The megaliths stand at the zone edge, Siora in the stone circle in the middle. When she darkens the arena: run to the glowing megalith."
-      },
-      "notes": [
-        {
-          "de": "Siora ist sehr mobil: stunnen.",
-          "en": "Siora is very mobile: stun her."
-        },
-        {
-          "de": "Danach auf **Una** warten und sie ansprechen. Erst zurückgehen, wenn die Quest 'Return to the Darkness' anzeigt.",
-          "en": "Afterwards wait for **Una** and talk to her. Only go back once the quest shows 'Return to the Darkness'."
-        }
-      ],
-      "quest": {
-        "de": "Rekrutiert die Ezomyten",
-        "en": "Recruit the Ezomytes"
-      }
-    },
-    {
-      "act": 4,
-      "zone": "The Blackwood -> Holten",
-      "tags": [
-        "must"
-      ],
-      "level": null,
-      "text": {
-        "de": "Per Checkpoint zur Dunkelheit, durch **The Blackwood** nach **Holten**",
-        "en": "Checkpoint to the darkness, through **The Blackwood** to **Holten**"
-      },
-      "hint": {
-        "de": "Omen-Altäre im Blackwood auslassen.",
-        "en": "Skip the omen altars in the Blackwood."
-      },
-      "notes": [],
-      "quest": {
-        "de": "Rekrutiert die Ezomyten",
-        "en": "Recruit the Ezomytes"
-      }
-    },
-    {
-      "act": 4,
-      "zone": "Holten",
-      "tags": [
-        "gear",
-        "optional"
-      ],
-      "level": null,
-      "text": {
-        "de": "Beim **Soul of the Ferryman** Greater Runes kaufen",
-        "en": "Buy Greater Runes from the **Soul of the Ferryman**"
-      },
-      "hint": {
-        "de": "Am Nordostrand bis zur Brücke, rüber, dann Richtung Südwest. Etwa 2000 Gold pro Rune.",
-        "en": "Along the north-east edge to the bridge, cross it, then head south-west. About 2000 gold per rune."
-      },
-      "notes": [
-        {
-          "de": "Runen für Resis und die nächste Waffe. **Sigbert & Godwin** (Psalm of Blood) skippen.",
-          "en": "Runes for resistances and your next weapon. Skip **Sigbert & Godwin** (Psalm of Blood)."
-        }
-      ],
-      "quest": null
-    },
-    {
-      "act": 4,
-      "zone": "Wolvenhold",
-      "tags": [
-        "buff",
-        "boss",
-        "optional"
-      ],
-      "level": null,
-      "text": {
-        "de": "**Oswin** töten -> **Warden's Ledger**: +2 Passive-Punkte (+2 Waffenset-Punkte)",
-        "en": "Kill **Oswin** -> **Warden's Ledger**: +2 passive points (+2 weapon set points)"
-      },
-      "hint": {
-        "de": "Holten: am Nordostrand nach Wolvenhold. Oswin sitzt am Nordost- oder Nordwest-Ende der Zone.",
-        "en": "Holten: along the north-east edge to Wolvenhold. Oswin is at the north-east or north-west end of the zone."
-      },
-      "notes": [
-        {
-          "de": "Danach per Checkpoint zurück nach Holten.",
-          "en": "Then checkpoint back to Holten."
-        }
-      ],
-      "quest": null
-    },
-    {
-      "act": 4,
-      "zone": "Holten Estate",
-      "tags": [
-        "must",
-        "boss"
-      ],
-      "level": null,
-      "text": {
-        "de": "**Thane Wulfric & Lady Elswyth** töten",
-        "en": "Kill **Thane Wulfric & Lady Elswyth**"
-      },
-      "hint": {
-        "de": "Holten: am Nordrand zum Estate. Links herum zur Treppe, im Obergeschoss genauso zur Arena.",
-        "en": "Holten: along the north edge to the Estate. Loop left to the stairs, same pattern upstairs to the arena."
-      },
-      "notes": [
-        {
-          "de": "**Lady Elswyth zuerst**.",
-          "en": "**Lady Elswyth first**."
-        }
-      ],
-      "quest": {
-        "de": "Rekrutiert die Ezomyten",
-        "en": "Recruit the Ezomytes"
-      }
-    },
-    {
-      "act": 4,
-      "zone": "The Refuge",
+      "zone": "The Hideaway",
       "tags": [
         "must",
         "town"
       ],
       "level": null,
       "text": {
-        "de": "**Renly** ansprechen, per WP nach Kingsmarch",
-        "en": "Talk to **Renly**, WP to Kingsmarch"
+        "de": "**Cedrus** folgen, **Hooded One** ansprechen",
+        "en": "Follow **Cedrus**, talk to the **Hooded One**"
       },
       "hint": {
-        "de": "Portal aus dem Holten Estate.",
-        "en": "Portal out of the Holten Estate."
+        "de": "Hub von Akt 5 mit Waypoint. Danach in die Slums of Theopolis.",
+        "en": "Act 5 hub with waypoint. Then into the Slums of Theopolis."
       },
-      "notes": [],
+      "notes": [
+        {
+          "de": "**Varric** gibt hier die Liga-Quests **A Call to Arms** und **Eternal Servants** (Schlachten in Enslavement Quarry, Twilight Watchtower, Garrisoned Estate, Heretical Temple): für Speed skippen.",
+          "en": "**Varric** gives the league quests **A Call to Arms** and **Eternal Servants** here (battles in Enslavement Quarry, Twilight Watchtower, Garrisoned Estate, Heretical Temple): skip for speed."
+        }
+      ],
       "quest": {
-        "de": "Rekrutiert die Ezomyten",
-        "en": "Recruit the Ezomytes"
+        "de": "The Siege of Oriath",
+        "en": "The Siege of Oriath"
       }
     },
     {
       "act": 4,
-      "zone": "Kingsmarch",
+      "zone": "Slums of Theopolis",
+      "tags": [
+        "must"
+      ],
+      "level": "54",
+      "text": {
+        "de": "Eingang zu **The Cisterns** finden",
+        "en": "Find the entrance to **The Cisterns**"
+      },
+      "hint": {
+        "de": "Laut poe2db ohne Waypoint. Ursea, Matron of the Slumborn liegt nicht auf dem Quest-Weg.",
+        "en": "No waypoint according to poe2db. Ursea, Matron of the Slumborn is not on the quest path."
+      },
+      "notes": [],
+      "quest": {
+        "de": "The Siege of Oriath",
+        "en": "The Siege of Oriath"
+      }
+    },
+    {
+      "act": 4,
+      "zone": "The Cisterns",
       "tags": [
         "must",
-        "town",
+        "boss"
+      ],
+      "level": "55",
+      "text": {
+        "de": "**The Vermin Lord** töten",
+        "en": "Kill **The Vermin Lord**"
+      },
+      "hint": {
+        "de": "Danach weiter zur **Plaza of Patrons**.",
+        "en": "Then on to the **Plaza of Patrons**."
+      },
+      "notes": [],
+      "quest": {
+        "de": "The Siege of Oriath",
+        "en": "The Siege of Oriath"
+      }
+    },
+    {
+      "act": 4,
+      "zone": "Plaza of Patrons",
+      "tags": [
+        "must"
+      ],
+      "level": "55",
+      "text": {
+        "de": "Durch zum **Eternal Pantheon**",
+        "en": "Through to the **Eternal Pantheon**"
+      },
+      "hint": {
+        "de": "Der Profane Colossus ist laut Quest-Log kein Pflicht-Boss.",
+        "en": "According to the quest log the Profane Colossus is not a required boss."
+      },
+      "notes": [],
+      "quest": {
+        "de": "The Siege of Oriath",
+        "en": "The Siege of Oriath"
+      }
+    },
+    {
+      "act": 4,
+      "zone": "The Grand Arena",
+      "tags": [
+        "optional",
+        "buff",
+        "boss"
+      ],
+      "level": "56",
+      "text": {
+        "de": "**Thrax** töten -> **+2 Passive-Punkte** (+2 Waffenset-Punkte)",
+        "en": "Kill **Thrax** -> **+2 passive points** (+2 weapon set points)"
+      },
+      "hint": {
+        "de": "Quest **Dear Veronica**: Cedrus rufen. Zuordnung Thrax <-> Buch laut poe2db-Questtext, ungeprüft.",
+        "en": "Quest **Dear Veronica**: summon Cedrus. Thrax <-> book link per poe2db quest text, unchecked."
+      },
+      "notes": [],
+      "quest": {
+        "de": "Dear Veronica",
+        "en": "Dear Veronica"
+      }
+    },
+    {
+      "act": 4,
+      "zone": "Eternal Pantheon",
+      "tags": [
+        "must"
+      ],
+      "level": "56",
+      "text": {
+        "de": "**Temple of Innocence** finden, **Innocence** ansprechen",
+        "en": "Find the **Temple of Innocence**, talk to **Innocence**"
+      },
+      "hint": {
+        "de": "Cedrus und Hooded One rufen und folgen, danach in die Hallowed Tombs.",
+        "en": "Summon and follow Cedrus and the Hooded One, then into the Hallowed Tombs."
+      },
+      "notes": [],
+      "quest": {
+        "de": "The Siege of Oriath",
+        "en": "The Siege of Oriath"
+      }
+    },
+    {
+      "act": 4,
+      "zone": "The Hallowed Tombs -> Gardens of Cecilia",
+      "tags": [
+        "must"
+      ],
+      "level": "56-57",
+      "text": {
+        "de": "Durch die Tombs und die Gardens zu den **Fallen Estates**",
+        "en": "Through the Tombs and the Gardens to the **Fallen Estates**"
+      },
+      "hint": null,
+      "notes": [
+        {
+          "de": "**Blood Beneath the Tombs** (Varric, Sanguar Tomb in den Hallowed Tombs): Liga-Quest, für Speed skippen.",
+          "en": "**Blood Beneath the Tombs** (Varric, Sanguar Tomb in the Hallowed Tombs): league quest, skip for speed."
+        }
+      ],
+      "quest": {
+        "de": "The Siege of Oriath",
+        "en": "The Siege of Oriath"
+      }
+    },
+    {
+      "act": 4,
+      "zone": "Fallen Estates",
+      "tags": [
+        "must",
         "buff"
+      ],
+      "level": "57",
+      "text": {
+        "de": "Zum Tor, **Cedrus** und **Elwynian** rufen",
+        "en": "To the gate, summon **Cedrus** and **Elwynian**"
+      },
+      "hint": {
+        "de": "Danach ins **Estate of the High Templar**.",
+        "en": "Then into the **Estate of the High Templar**."
+      },
+      "notes": [
+        {
+          "de": "**Restoring the Supply** (optional): Elwynian auf den Brunnen ansprechen -> Mysterious Vial, **+5% max. Leben**. Wo der Brunnen liegt: im Spiel prüfen.",
+          "en": "**Restoring the Supply** (optional): talk to Elwynian about the well -> Mysterious Vial, **+5% max. life**. Where the well is: check in game."
+        }
+      ],
+      "quest": {
+        "de": "The Siege of Oriath",
+        "en": "The Siege of Oriath"
+      }
+    },
+    {
+      "act": 4,
+      "zone": "Estate of the High Templar",
+      "tags": [
+        "must",
+        "boss"
+      ],
+      "level": "58",
+      "text": {
+        "de": "4 **Büsten** auf die Sockel stellen, **Siro, the Tortured Beast** töten",
+        "en": "Place 4 **busts** on the plinths, kill **Siro, the Tortured Beast**"
+      },
+      "hint": {
+        "de": "Elwynian ansprechen, das Anwesen nach den Büsten absuchen, Elwynian im Speisesaal treffen.",
+        "en": "Talk to Elwynian, search the estate for the busts, meet Elwynian in the dining room."
+      },
+      "notes": [],
+      "quest": {
+        "de": "The Siege of Oriath",
+        "en": "The Siege of Oriath"
+      }
+    },
+    {
+      "act": 4,
+      "zone": "The Undercroft",
+      "tags": [
+        "must"
+      ],
+      "level": "58",
+      "text": {
+        "de": "Ausgang zum **Cradle of the Nine** finden",
+        "en": "Find the exit to the **Cradle of the Nine**"
+      },
+      "hint": null,
+      "notes": [
+        {
+          "de": "**The Rat Eater** (optional): startet beim Deranged Man im Undercroft und führt durch Blighted Crypt, Den of Pleasure und Cisterns: skippen.",
+          "en": "**The Rat Eater** (optional): starts with the Deranged Man in the Undercroft and leads through Blighted Crypt, Den of Pleasure and Cisterns: skip."
+        },
+        {
+          "de": "**The Blighted** (optional, Blighted Crypt): Uncut Skill Gem Level 14.",
+          "en": "**The Blighted** (optional, Blighted Crypt): Uncut Skill Gem level 14."
+        }
+      ],
+      "quest": {
+        "de": "The Siege of Oriath",
+        "en": "The Siege of Oriath"
+      }
+    },
+    {
+      "act": 4,
+      "zone": "Cradle of the Nine",
+      "tags": [
+        "must",
+        "boss"
+      ],
+      "level": "59",
+      "text": {
+        "de": "**Paulius, Protector of the Nine** töten",
+        "en": "Kill **Paulius, Protector of the Nine**"
+      },
+      "hint": {
+        "de": "Cedrus rufen, die Zeremonie abwarten, **Essie** ansprechen, nach dem Kill den Sarkophag untersuchen und Innocence ansprechen.",
+        "en": "Summon Cedrus, wait out the ceremony, talk to **Essie**, after the kill investigate the sarcophagus and talk to Innocence."
+      },
+      "notes": [
+        {
+          "de": "Viele Dialoge in Folge: Respawn at Checkpoint testen, ob er sie wie in Akt 1-4 überspringt.",
+          "en": "Many dialogues in a row: test whether Respawn at Checkpoint skips them like in Acts 1-4."
+        }
+      ],
+      "quest": {
+        "de": "The Siege of Oriath",
+        "en": "The Siege of Oriath"
+      }
+    },
+    {
+      "act": 4,
+      "zone": "The Procession Hall",
+      "tags": [
+        "must",
+        "boss"
+      ],
+      "level": "59",
+      "text": {
+        "de": "**Nero, Pontifex of Utopia** töten",
+        "en": "Kill **Nero, Pontifex of Utopia**"
+      },
+      "hint": {
+        "de": "Danach weiter zu den **Noble Terraces**.",
+        "en": "Then on to the **Noble Terraces**."
+      },
+      "notes": [],
+      "quest": {
+        "de": "The Siege of Oriath",
+        "en": "The Siege of Oriath"
+      }
+    },
+    {
+      "act": 4,
+      "zone": "Den of Pleasure",
+      "tags": [
+        "optional",
+        "boss"
+      ],
+      "level": "59",
+      "text": {
+        "de": "**Armando, the Showman** töten -> 5 Rogue's Marker",
+        "en": "Kill **Armando, the Showman** -> 5 Rogue's Markers"
+      },
+      "hint": {
+        "de": "Keine permanente Belohnung: für Speed skippen.",
+        "en": "No permanent reward: skip for speed."
+      },
+      "notes": [],
+      "quest": {
+        "de": "Pleasure and Pain",
+        "en": "Pleasure and Pain"
+      }
+    },
+    {
+      "act": 4,
+      "zone": "Noble Terraces",
+      "tags": [
+        "must",
+        "boss"
+      ],
+      "level": "60",
+      "text": {
+        "de": "**Magnus, Gavel of the Saviour** töten, **Sea Gate** öffnen",
+        "en": "Kill **Magnus, Gavel of the Saviour**, open the **Sea Gate**"
+      },
+      "hint": {
+        "de": "Zum Sea Gate, Lumerius' Rede abwarten, dann Magnus.",
+        "en": "To the Sea Gate, wait out Lumerius' speech, then Magnus."
+      },
+      "notes": [],
+      "quest": {
+        "de": "The Siege of Oriath",
+        "en": "The Siege of Oriath"
+      }
+    },
+    {
+      "act": 4,
+      "zone": "Square of the Saviour",
+      "tags": [
+        "must",
+        "boss"
+      ],
+      "level": "60",
+      "text": {
+        "de": "**Lumerius, the Saviour** töten",
+        "en": "Kill **Lumerius, the Saviour**"
+      },
+      "hint": {
+        "de": "Hooded One ansprechen, zum Beast, Lumerius töten. Danach weiter nach Akt 6.",
+        "en": "Talk to the Hooded One, go to the Beast, kill Lumerius. Then on to Act 6."
+      },
+      "notes": [],
+      "quest": {
+        "de": "The Siege of Oriath",
+        "en": "The Siege of Oriath"
+      }
+    },
+    {
+      "act": 5,
+      "zone": "All That Remains",
+      "tags": [
+        "must",
+        "town"
       ],
       "level": null,
       "text": {
-        "de": "**Hooded One**: Book of Specialisation holen -> **+2 Passive-Punkte (+2 Waffenset-Punkte)**",
-        "en": "**Hooded One**: get the Book of Specialisation -> **+2 passive points (+2 weapon set points)**"
+        "de": "**Hooded One** ansprechen -> Corrupted Expanse",
+        "en": "Talk to the **Hooded One** -> Corrupted Expanse"
       },
-      "hint": {
-        "de": "Buch sofort benutzen, dann beim Hooded One **Travel to Oriath**.",
-        "en": "Use the book right away, then **Travel to Oriath** at the Hooded One."
-      },
-      "notes": [],
+      "hint": null,
+      "notes": [
+        {
+          "de": "**Stand Release-Tag:** Zonen, Bosse und Quest-Schritte aus den poe2db-Daten zu 1.0, Laufwege und Pflicht/optional noch nicht im Spiel geprüft.",
+          "en": "**Release-day state:** zones, bosses and quest steps from the poe2db data for 1.0, paths and required/optional not yet checked in game."
+        }
+      ],
       "quest": {
-        "de": "Belagerung von Oriath",
-        "en": "Siege of Oriath"
+        "de": "The Edge of Oblivion",
+        "en": "The Edge of Oblivion"
       }
     },
     {
-      "act": 4,
+      "act": 5,
+      "zone": "Corrupted Expanse",
+      "tags": [
+        "must"
+      ],
+      "level": "61",
+      "text": {
+        "de": "Erkunden und die drei Traum-Eingänge finden",
+        "en": "Explore and find the three dream entrances"
+      },
+      "hint": {
+        "de": "Der Quest-Log verlangt dreimal „Find a way to access Oriana's Dream“: jeder Traum öffnet einen Teil des Wegs.",
+        "en": "The quest log asks three times to \"Find a way to access Oriana's Dream\": each dream opens part of the way."
+      },
+      "notes": [],
+      "quest": {
+        "de": "The Edge of Oblivion",
+        "en": "The Edge of Oblivion"
+      }
+    },
+    {
+      "act": 5,
+      "zone": "Asala's Dream",
+      "tags": [
+        "must",
+        "boss"
+      ],
+      "level": "61",
+      "text": {
+        "de": "**Asala, the Divine Sekhema** töten",
+        "en": "Kill **Asala, the Divine Sekhema**"
+      },
+      "hint": null,
+      "notes": [],
+      "quest": {
+        "de": "Saving the Sekhema",
+        "en": "Saving the Sekhema"
+      }
+    },
+    {
+      "act": 5,
+      "zone": "Doryani's Dream",
+      "tags": [
+        "must",
+        "boss"
+      ],
+      "level": "61",
+      "text": {
+        "de": "**Doryani, the Prodigium** töten",
+        "en": "Kill **Doryani, the Prodigium**"
+      },
+      "hint": null,
+      "notes": [],
+      "quest": {
+        "de": "Saving the Thaumaturge",
+        "en": "Saving the Thaumaturge"
+      }
+    },
+    {
+      "act": 5,
+      "zone": "Tavakai's Dream",
+      "tags": [
+        "must",
+        "boss"
+      ],
+      "level": "61",
+      "text": {
+        "de": "**Tavakai, the Ngakuramakoi** töten",
+        "en": "Kill **Tavakai, the Ngakuramakoi**"
+      },
+      "hint": null,
+      "notes": [],
+      "quest": {
+        "de": "Saving the Chieftain",
+        "en": "Saving the Chieftain"
+      }
+    },
+    {
+      "act": 5,
+      "zone": "Oriana's Dream",
+      "tags": [
+        "must",
+        "boss",
+        "buff"
+      ],
+      "level": "63",
+      "text": {
+        "de": "**Oriana, the Fractured** töten",
+        "en": "Kill **Oriana, the Fractured**"
+      },
+      "hint": {
+        "de": "Vorher zurück zum Hooded One, dann in Oriana's Dream: Oriana finden, ansprechen, zuhören, töten.",
+        "en": "First back to the Hooded One, then into Oriana's Dream: find Oriana, talk, listen, kill."
+      },
+      "notes": [],
+      "quest": {
+        "de": "The Edge of Oblivion",
+        "en": "The Edge of Oblivion"
+      }
+    },
+    {
+      "act": 5,
+      "zone": "Domain of the Beast -> Nexus of Nightmare",
+      "tags": [
+        "must",
+        "boss",
+        "buff"
+      ],
+      "level": "64",
+      "text": {
+        "de": "**The Beast** töten",
+        "en": "Kill **The Beast**"
+      },
+      "hint": {
+        "de": "Durch die Domain zum Nexus of Nightmare, danach **Doryani** ansprechen.",
+        "en": "Through the Domain to the Nexus of Nightmare, then talk to **Doryani**."
+      },
+      "notes": [],
+      "quest": {
+        "de": "The Edge of Oblivion",
+        "en": "The Edge of Oblivion"
+      }
+    },
+    {
+      "act": 5,
       "zone": "The Ziggurat Refuge",
       "tags": [
         "must",
         "town"
       ],
-      "level": null,
+      "level": "65",
       "text": {
-        "de": "**Hooded One** und **Doryani** ansprechen, **Map Device** benutzen",
-        "en": "Talk to the **Hooded One** and **Doryani**, use the **Map Device**"
+        "de": "In die **Ziggurat Refuge** reisen -> Endgame",
+        "en": "Travel to the **Ziggurat Refuge** -> endgame"
       },
       "hint": {
-        "de": "Die Reise nach Oriath endet hier. Kampagne fertig, weiter im Tab Maps.",
-        "en": "The trip to Oriath ends here. Campaign done, continue in the Maps tab."
+        "de": "Hier beginnen die Maps.",
+        "en": "Maps start here."
       },
       "notes": [],
       "quest": {
-        "de": "Belagerung von Oriath",
-        "en": "Siege of Oriath"
+        "de": "The Edge of Oblivion",
+        "en": "The Edge of Oblivion"
       }
     },
     {
-      "act": 5,
+      "act": 6,
       "zone": "The Ziggurat Refuge",
       "tags": [
         "tip"
@@ -3551,7 +3454,7 @@
       "quest": null
     },
     {
-      "act": 5,
+      "act": 6,
       "zone": "Atlas",
       "tags": [
         "tip"
@@ -3569,43 +3472,35 @@
         {
           "de": "Waystones magic machen (Transmute + Augment), Powerful-Boss-Maps rare: höhere Chance auf Waystone-Drops.",
           "en": "Make waystones magic (Transmute + Augment), Powerful Boss maps rare: higher chance of waystone drops."
-        },
-        {
-          "de": "**Hilda's Campsite** (nahe am Start): ersten Great Beast töten, Punkt in **Mighty Prey** (25% Chance, dass Map-Bosse Powerful werden).",
-          "en": "**Hilda's Campsite** (close to the start): kill the first Great Beast, put the point into **Mighty Prey** (25% chance for map bosses to become Powerful)."
         }
       ],
       "quest": null
     },
     {
-      "act": 5,
+      "act": 6,
       "zone": "Atlas",
       "tags": [
         "tip"
       ],
       "level": null,
       "text": {
-        "de": "Erstes Ziel: **Fortress-Questline** für Atlas-Punkte",
-        "en": "First goal: the **Fortress quest line** for Atlas points"
+        "de": "Atlas-Baum ist in 1.0 neu: **75 Punkte**",
+        "en": "The Atlas tree is new in 1.0: **75 points**"
       },
       "hint": {
-        "de": "Tower -> Ancient Gateway -> Burning Monolith. Eastern/Western Gateway brauchen T5+, Eastern/Western Enigma T10+.",
-        "en": "Tower -> Ancient Gateway -> Burning Monolith. Eastern/Western Gateway need T5+, Eastern/Western Enigma T10+."
+        "de": "Pinnacle-Liga-Bosse geben 3 statt 6 Punkte. Welche Questline die ersten Punkte am schnellsten bringt, nach den ersten Release-Runs ergänzen.",
+        "en": "Pinnacle league bosses give 3 instead of 6 points. Which questline gives the first points fastest: add after the first release runs."
       },
       "notes": [
         {
           "de": "Maps mit **+** auf dem Atlas geben einen Atlas-Punkt: auf dem Weg mitnehmen.",
-          "en": "Maps marked **+** on the Atlas give an Atlas point: take them on the way."
-        },
-        {
-          "de": "Liga-Mechaniken erst ab ~100 Atlas-Punkten bzw. T15. Vorher nur Boss-Rush, Essences und Shrines mitnehmen.",
-          "en": "League mechanics only from ~100 Atlas points or T15. Before that just boss rush, take Essences and Shrines."
+          "en": "Maps with a **+** on the Atlas give an Atlas point: take them on the way."
         }
       ],
       "quest": null
     },
     {
-      "act": 5,
+      "act": 6,
       "zone": "Atlas",
       "tags": [
         "tip"
@@ -3623,7 +3518,7 @@
       "quest": null
     },
     {
-      "act": 5,
+      "act": 6,
       "zone": "Atlas",
       "tags": [
         "tip",
@@ -3642,7 +3537,7 @@
       "quest": null
     },
     {
-      "act": 5,
+      "act": 6,
       "zone": "Trial of the Sekhemas / Trial of Chaos",
       "tags": [
         "ascend"
@@ -3657,10 +3552,6 @@
         "en": "Run the 3rd trial at ~level 70: slightly overlevelled it goes fast."
       },
       "notes": [
-        {
-          "de": "Links und rechts vom Mittelweg am Burning Monolith liegen Maps mit garantiertem Trial-Key (Barya oder Ultimatum).",
-          "en": "Left and right of the middle path at the Burning Monolith are maps with a guaranteed trial key (Barya or Ultimatum)."
-        },
         {
           "de": "Relikte mit Honour-Resistenz machen den Sekhemas-Trial deutlich leichter.",
           "en": "Relics with honour resistance make the Sekhemas trial much easier."
