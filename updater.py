@@ -8,7 +8,8 @@ REPO='kormanmike1-eng/POE2-Overlay'
 class Updater(QObject):
     result=Signal(object,bool)
     def __init__(self,parent):
-        super().__init__(parent);self.parent=parent;self.busy=False;self.result.connect(self.done);self.available=None;self.hourly=QTimer(self);self.hourly.timeout.connect(self.check);self.hourly.start(3600000)
+        super().__init__(parent);self.parent=parent;self.busy=False;self.result.connect(self.done);self.available=None;self.prompted=None;self.hourly=QTimer(self);self.hourly.timeout.connect(self.check);self.hourly.start(3600000)
+        QTimer.singleShot(2000,self.check)
     def check(self,manual=False):
         if self.busy:return
         self.busy=True
@@ -31,8 +32,9 @@ class Updater(QObject):
             if manual:QMessageBox.information(self.parent,'Updates','No newer installer available.')
             return
         self.available=n
-        if not manual:
+        if not manual and self.prompted==n:
             return
+        self.prompted=n
         if QMessageBox.question(self.parent,'Update available',f'Yogiz v{n} is ready. Install now? The overlay will close for installation.',QMessageBox.Yes|QMessageBox.No,QMessageBox.No)!=QMessageBox.Yes:
             return
         try:
