@@ -264,7 +264,7 @@ def send_chat(command, from_hotkey=False):
     return True
 
 
-def send_discord(item, from_hotkey=False):
+def send_discord(item, from_hotkey=False, wait=time.sleep):
     if sys.platform != 'win32':
         raise RuntimeError('Windows only.')
     u32 = ctypes.windll.user32
@@ -289,9 +289,22 @@ def send_discord(item, from_hotkey=False):
     def matches_title(hwnd):
         return bool(expected) and normalize_title(title_of(hwnd)) == expected
 
-    os.startfile('discord://-/' + item['discord_channel'].split('https://discord.com/', 1)[1])
-    # Give the desktop client time to process the deep link before checking.
-    time.sleep(1.0)
+    def matching_windows():
+        candidates = []
+        callback_type = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+        def inspect(window, _):
+            if u32.IsWindowVisible(window) and matches_title(window):
+                candidates.append(window)
+            return True
+        callback = callback_type(inspect)
+        u32.EnumWindows(callback, 0)
+        return candidates
+
+    # Preserve the direct focus path for an already open matching channel.
+    existing = matching_windows()
+    if len(existing) != 1:
+        os.startfile('discord://-/' + item['discord_channel'].split('https://discord.com/', 1)[1])
+        wait(1.0)
     # One user-triggered submission, only while the configured title matches.
     from PySide6.QtWidgets import QApplication
     QApplication.clipboard().setText(item['command'])
@@ -299,23 +312,17 @@ def send_discord(item, from_hotkey=False):
     while time.monotonic() < deadline:
         hwnd = u32.GetForegroundWindow()
         if not matches_title(hwnd):
-            candidates = []
-            callback_type = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
-            def inspect(window, _):
-                if u32.IsWindowVisible(window) and matches_title(window):
-                    candidates.append(window)
-                return True
-            callback = callback_type(inspect)
-            u32.EnumWindows(callback, 0)
+            candidates = matching_windows()
             if len(candidates) == 1:
                 target = candidates[0]
                 if u32.IsIconic(target):
                     u32.ShowWindow(target, 9)
+                u32.BringWindowToTop(target)
                 u32.SetForegroundWindow(target)
-                time.sleep(.2)
+                wait(.2)
                 hwnd = u32.GetForegroundWindow()
         if matches_title(hwnd):
-            time.sleep(.35)
+            wait(.35)
             def check():
                 if u32.GetForegroundWindow() != hwnd or not matches_title(hwnd):
                     raise RuntimeError('Discord focus changed; submission stopped.')
@@ -324,7 +331,7 @@ def send_discord(item, from_hotkey=False):
             for _ in range(30):
                 if not any(u32.GetAsyncKeyState(vk) & 0x8000 for vk in (0x10, 0x11, 0x12)):
                     break
-                time.sleep(.05)
+                wait(.05)
             else:
                 raise RuntimeError('Release modifier keys and retry.')
             check()
@@ -337,14 +344,14 @@ def send_discord(item, from_hotkey=False):
                 _tap(0x56)
             finally:
                 _send(vk=0x11, flags=2)
-            time.sleep(.35)
+            wait(.35)
             check()
             _tap(0x0D)
-            time.sleep(.15)
+            wait(.15)
             if u32.GetForegroundWindow() == hwnd:
                 u32.SetForegroundWindow(game)
             return True
-        time.sleep(.1)
+        wait(.1)
     raise RuntimeError(
         'Message copied. Open the intended channel and paste it manually. '
         f'Expected title: {item["discord_title"]}; detected: {title_of(u32.GetForegroundWindow())}'
@@ -507,6 +514,7 @@ class Bar(QWidget):
     def __init__(self, owner):
         super().__init__(None)
         self.owner = owner
+        self.discord_busy = False
         self.data = load()
         self.listener = HotkeyListener()
         self.listener.signals.triggered.connect(self.on_hotkey)
@@ -615,13 +623,23 @@ class Bar(QWidget):
         print(f'Chat macro hotkey unavailable: {hotkey}', file=sys.stderr)
 
     def activate(self, idx, from_hotkey):
+        if self.discord_busy:
+            return
         try:
             item = self.data['macros'][idx]
             if item.get('discord_channel'):
                 was_visible = self.isVisible()
+                self.discord_busy = True
                 try:
-                    send_discord(item, from_hotkey)
+                    from PySide6.QtCore import QEventLoop
+                    def responsive_wait(seconds):
+                        loop = QEventLoop()
+                        QTimer.singleShot(max(1, int(seconds * 1000)), loop.quit)
+                        loop.exec(QEventLoop.ExcludeUserInputEvents)
+                    self.hide()
+                    send_discord(item, from_hotkey, wait=responsive_wait)
                 finally:
+                    self.discord_busy = False
                     if was_visible and self.data['visible']:
                         self.restore_after_discord()
                         QTimer.singleShot(500, self.restore_after_discord)
