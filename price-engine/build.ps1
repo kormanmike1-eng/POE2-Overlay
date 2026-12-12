@@ -18,8 +18,13 @@ Push-Location (Join-Path $source 'renderer')
 try {
  npm ci
  Check-Native 'Renderer dependencies'
- npm run make-index-files
- Check-Native 'Renderer indexes'
+ $scripts = (Get-Content -LiteralPath 'package.json' -Raw | ConvertFrom-Json).scripts
+ if ($scripts.PSObject.Properties.Name -contains 'make-index-files') {
+  npm run make-index-files
+  Check-Native 'Renderer indexes'
+ } elseif (!(Test-Path -LiteralPath 'src/assets/vite-plugin-make-indexes.ts')) {
+  throw 'Unsupported upstream renderer index generation process.'
+ }
  npm run build
  Check-Native 'Renderer build'
 } finally { Pop-Location }
