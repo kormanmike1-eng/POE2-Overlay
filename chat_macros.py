@@ -298,6 +298,22 @@ def send_discord(item, from_hotkey=False):
     deadline = time.monotonic() + 15
     while time.monotonic() < deadline:
         hwnd = u32.GetForegroundWindow()
+        if not matches_title(hwnd):
+            candidates = []
+            callback_type = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+            def inspect(window, _):
+                if u32.IsWindowVisible(window) and matches_title(window):
+                    candidates.append(window)
+                return True
+            callback = callback_type(inspect)
+            u32.EnumWindows(callback, 0)
+            if len(candidates) == 1:
+                target = candidates[0]
+                if u32.IsIconic(target):
+                    u32.ShowWindow(target, 9)
+                u32.SetForegroundWindow(target)
+                time.sleep(.2)
+                hwnd = u32.GetForegroundWindow()
         if matches_title(hwnd):
             time.sleep(.35)
             def check():
