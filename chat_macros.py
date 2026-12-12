@@ -671,11 +671,8 @@ class Bar(QWidget):
         self.data['visible'] = editor.show_box.isChecked()
         self.persist()
         self.rebuild()
+        self.listener.stop()
         self.hotkeys_active = False
-        self.focus_timer = QTimer(self)
-        self.focus_timer.setInterval(500)
-        self.focus_timer.timeout.connect(self.update_hotkeys)
-        self.focus_timer.start()
         self.update_hotkeys()
         if self.data['visible']:
             self.show(); self.raise_()
