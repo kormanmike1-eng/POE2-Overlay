@@ -273,35 +273,35 @@ def send_discord(item, from_hotkey=False):
         return False
     if not game:
         raise RuntimeError('Open POE2 first.')
-    # Preserve the already open destination; otherwise use the canonical channel link.
+    # Always navigate to the configured channel, not a potentially stale title.
     def title_of(hwnd):
         buf = ctypes.create_unicode_buffer(1024)
         u32.GetWindowTextW(hwnd, buf, len(buf))
         return buf.value
-    matches = []
-    callback_type = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
-    def inspect(hwnd, _):
-        if u32.IsWindowVisible(hwnd) and title_of(hwnd) == item['discord_title']:
-            matches.append(hwnd)
-        return True
-    callback = callback_type(inspect)
-    u32.EnumWindows(callback, 0)
-    if len(matches) == 1:
-        u32.ShowWindow(matches[0], 9)
-        u32.SetForegroundWindow(matches[0])
-    else:
-        # Discord's desktop deep link retains the /channels/ path.
-        os.startfile('discord://-/' + item['discord_channel'].split('https://discord.com/', 1)[1])
+
+    def normalize_title(title):
+        import unicodedata
+        title = unicodedata.normalize('NFC', title)
+        title = title.replace('\ufe0e', '').replace('\ufe0f', '')
+        return ' '.join(title.split()).casefold()
+
+    expected = normalize_title(item['discord_title'])
+    def matches_title(hwnd):
+        return bool(expected) and normalize_title(title_of(hwnd)) == expected
+
+    os.startfile('discord://-/' + item['discord_channel'].split('https://discord.com/', 1)[1])
+    # Give the desktop client time to process the deep link before checking.
+    time.sleep(1.0)
     # One user-triggered submission, only while the configured title matches.
     from PySide6.QtWidgets import QApplication
     QApplication.clipboard().setText(item['command'])
-    deadline = time.monotonic() + 3
+    deadline = time.monotonic() + 15
     while time.monotonic() < deadline:
         hwnd = u32.GetForegroundWindow()
-        if title_of(hwnd) == item['discord_title']:
+        if matches_title(hwnd):
             time.sleep(.35)
             def check():
-                if u32.GetForegroundWindow() != hwnd or title_of(hwnd) != item['discord_title']:
+                if u32.GetForegroundWindow() != hwnd or not matches_title(hwnd):
                     raise RuntimeError('Discord focus changed; submission stopped.')
             check()
             # Release of the triggering shortcut is required before injecting keys.
@@ -314,6 +314,8 @@ def send_discord(item, from_hotkey=False):
             check()
             _tap(0x1B)
             check()
+            if QApplication.clipboard().text() != item['command']:
+                raise RuntimeError('Clipboard changed; submission stopped.')
             _send(vk=0x11)
             try:
                 _tap(0x56)
