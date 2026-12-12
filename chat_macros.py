@@ -289,9 +289,22 @@ def send_discord(item, from_hotkey=False, wait=time.sleep):
     def matches_title(hwnd):
         return bool(expected) and normalize_title(title_of(hwnd)) == expected
 
-    os.startfile('discord://-/' + item['discord_channel'].split('https://discord.com/', 1)[1])
-    # Give the desktop client time to process the deep link before checking.
-    wait(1.0)
+    def matching_windows():
+        candidates = []
+        callback_type = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+        def inspect(window, _):
+            if u32.IsWindowVisible(window) and matches_title(window):
+                candidates.append(window)
+            return True
+        callback = callback_type(inspect)
+        u32.EnumWindows(callback, 0)
+        return candidates
+
+    # Preserve the direct focus path for an already open matching channel.
+    existing = matching_windows()
+    if len(existing) != 1:
+        os.startfile('discord://-/' + item['discord_channel'].split('https://discord.com/', 1)[1])
+        wait(1.0)
     # One user-triggered submission, only while the configured title matches.
     from PySide6.QtWidgets import QApplication
     QApplication.clipboard().setText(item['command'])
@@ -299,18 +312,12 @@ def send_discord(item, from_hotkey=False, wait=time.sleep):
     while time.monotonic() < deadline:
         hwnd = u32.GetForegroundWindow()
         if not matches_title(hwnd):
-            candidates = []
-            callback_type = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
-            def inspect(window, _):
-                if u32.IsWindowVisible(window) and matches_title(window):
-                    candidates.append(window)
-                return True
-            callback = callback_type(inspect)
-            u32.EnumWindows(callback, 0)
+            candidates = matching_windows()
             if len(candidates) == 1:
                 target = candidates[0]
                 if u32.IsIconic(target):
                     u32.ShowWindow(target, 9)
+                u32.BringWindowToTop(target)
                 u32.SetForegroundWindow(target)
                 wait(.2)
                 hwnd = u32.GetForegroundWindow()
