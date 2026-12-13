@@ -432,7 +432,8 @@ class MessageResizeHandle(QLabel):
 class Editor(QDialog):
     def __init__(self, data, parent=None):
         super().__init__(parent)
-        self.setWindowTitle('Yogiz Chat Macros')
+        from updater import VERSION
+        self.setWindowTitle(f'Yogiz Chat Macros | v{VERSION}')
         self.setMinimumSize(760, 540)
         self.setStyleSheet('QDialog{background:#202020;color:white;} QLabel,QCheckBox{color:white;} '
             'QPlainTextEdit,QLineEdit,QListWidget,QComboBox{background:#303030;color:white;border:1px solid #666;padding:4px;} '
