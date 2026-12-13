@@ -261,9 +261,7 @@ def send_chat(command, from_hotkey=False):
     _type(command)
     time.sleep(.035)
     _tap(0x0D)
-    time.sleep(.12)
-    if u32.GetForegroundWindow() == hwnd:
-        _tap(0x1B)
+    # Enter submits and closes the chat input; Escape can open the game menu.
     return True
 
 
@@ -582,6 +580,7 @@ class Bar(QWidget):
         self.setWindowTitle('Yogiz Chat Macros')
         self.setWindowFlags(Qt.Tool | Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint)
         self.setAttribute(Qt.WA_TranslucentBackground)
+        self.setAttribute(Qt.WA_AlwaysShowToolTips, True)
         self.setStyleSheet('QWidget#panel{background:#222;border:1px solid #666;border-radius:6px;} '
             'QToolButton{background:#333;color:white;border:1px solid #444;border-radius:4px;padding:3px;} '
             'QToolButton:hover{background:#555;} QLabel{color:#ddd;}')
@@ -617,7 +616,7 @@ class Bar(QWidget):
                 btn.setText(item['icon'])
             btn.setFont(QFont('Segoe UI Emoji', 16))
             btn.setFixedSize(37, 37)
-            btn.setToolTip(f"{item['name']}\n{item['command']}\n{item['hotkey'] or 'Click only'}")
+            btn.setToolTip(item['name'])
             btn.clicked.connect(lambda _checked=False, i=idx: self.activate(i, False))
             layout.addWidget(btn)
         edit = QToolButton(); edit.setText('⚙'); edit.setToolTip('Edit chat macros')
