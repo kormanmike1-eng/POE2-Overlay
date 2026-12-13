@@ -7,8 +7,9 @@ VERSION=146
 REPO='kormanmike1-eng/POE2-Overlay'
 class Updater(QObject):
     result=Signal(object,bool)
+    installed=Signal(object)
     def __init__(self,parent):
-        super().__init__(parent);self.parent=parent;self.busy=False;self.result.connect(self.done);self.available=None;self.prompted=None;self.hourly=QTimer(self);self.hourly.timeout.connect(self.check);self.hourly.start(3600000)
+        super().__init__(parent);self.parent=parent;self.busy=False;self.result.connect(self.done);self.installed.connect(self.finish_install);self.available=None;self.prompted=None;self.hourly=QTimer(self);self.hourly.timeout.connect(self.check);self.hourly.start(3600000)
         QTimer.singleShot(2000,self.check)
     def check(self,manual=False):
         if self.busy:return
@@ -25,7 +26,7 @@ class Updater(QObject):
     def done(self,value,manual):
         self.busy=False
         if isinstance(value,Exception):
-            if manual:QMessageBox.warning(self.parent,'Updates',str(value))
+            QMessageBox.warning(self.parent,'Update check failed',str(value))
             return
         n,a=value
         if n<=VERSION or not a:
@@ -35,17 +36,31 @@ class Updater(QObject):
         if not manual and self.prompted==n:
             return
         self.prompted=n
-        if QMessageBox.question(self.parent,'Update available',f'Yogiz v{n} is ready. Install now? The overlay will close for installation.',QMessageBox.Yes|QMessageBox.No,QMessageBox.No)!=QMessageBox.Yes:
+        self.busy=True
+        def download():
+            try:
+                digest=a.get('digest','') or ''
+                if not re.fullmatch(r'sha256:[0-9a-f]{64}',digest):raise ValueError('Release is missing a verified SHA-256 digest.')
+                url=a['browser_download_url'];expected=f'https://github.com/{REPO}/releases/download/v{n}/{a["name"]}'
+                if url!=expected:raise ValueError('Unexpected download URL.')
+                dest=Path(tempfile.mkdtemp(prefix='YogizUpdate-'))/a['name']
+                h=hashlib.sha256()
+                with urllib.request.urlopen(url,timeout=60) as r,dest.open('wb') as f:
+                    while chunk:=r.read(65536):h.update(chunk);f.write(chunk)
+                if h.hexdigest()!=digest[7:]:raise ValueError('Download verification failed.')
+                self.installed.emit(dest)
+            except Exception as e:self.installed.emit(e)
+
+        threading.Thread(target=download,daemon=True).start()
+    def finish_install(self,value):
+        self.busy=False
+        if isinstance(value,Exception):
+            self.prompted=None
+            QMessageBox.warning(self.parent,'Update failed',str(value))
             return
         try:
-            digest=a.get('digest','') or ''
-            if not re.fullmatch(r'sha256:[0-9a-f]{64}',digest):raise ValueError('Release is missing a verified SHA-256 digest.')
-            url=a['browser_download_url'];expected=f'https://github.com/{REPO}/releases/download/v{n}/{a["name"]}'
-            if url!=expected:raise ValueError('Unexpected download URL.')
-            dest=Path(tempfile.mkdtemp(prefix='YogizUpdate-'))/a['name']
-            h=hashlib.sha256()
-            with urllib.request.urlopen(url,timeout=60) as r,dest.open('wb') as f:
-                while chunk:=r.read(65536):h.update(chunk);f.write(chunk)
-            if h.hexdigest()!=digest[7:]:raise ValueError('Download verification failed.')
-            subprocess.Popen([str(dest)],close_fds=True);self.parent.close()
-        except Exception as e:QMessageBox.warning(self.parent,'Update failed',str(e))
+            subprocess.Popen([str(value)],close_fds=True)
+            self.parent.close()
+        except Exception as e:
+            self.prompted=None
+            QMessageBox.warning(self.parent,'Update failed',str(e))
