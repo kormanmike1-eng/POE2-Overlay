@@ -328,11 +328,9 @@ def send_discord(item, from_hotkey=False, wait=time.sleep):
         u32.EnumWindows(callback, 0)
         return candidates
 
-    # Preserve the direct focus path for an already open matching channel.
-    existing = matching_windows()
-    if len(existing) != 1:
-        os.startfile('discord://-/' + item['discord_channel'].split('https://discord.com/', 1)[1])
-        wait(1.0)
+    # Navigate by channel ID even when a matching title already exists.
+    os.startfile('discord://-/' + item['discord_channel'].split('https://discord.com/', 1)[1])
+    wait(1.0)
     # One user-triggered submission, only while the configured title matches.
     from PySide6.QtWidgets import QApplication
     QApplication.clipboard().setText(item['command'])
@@ -347,19 +345,13 @@ def send_discord(item, from_hotkey=False, wait=time.sleep):
                     u32.ShowWindow(target, 9)
                 u32.BringWindowToTop(target)
                 if not u32.SetForegroundWindow(target):
-                    # Windows may deny foreground activation after a deep link.
-                    # Attach only to the current foreground thread, then detach.
-                    foreground = u32.GetForegroundWindow()
-                    thread = u32.GetWindowThreadProcessId(foreground, None)
-                    current = ctypes.windll.kernel32.GetCurrentThreadId()
-                    attached = bool(thread and thread != current and
-                                    u32.AttachThreadInput(current, thread, True))
-                    try:
+                    # Windows permits foreground activation after ALT input.
+                    # Release ALT immediately and verify the actual foreground
+                    # before any message keystrokes are injected.
+                    if not any(u32.GetAsyncKeyState(vk) & 0x8000 for vk in (0x10, 0x11, 0x12)):
+                        _tap(0x12)
                         u32.BringWindowToTop(target)
                         u32.SetForegroundWindow(target)
-                    finally:
-                        if attached:
-                            u32.AttachThreadInput(current, thread, False)
                 wait(.2)
                 hwnd = u32.GetForegroundWindow()
         if matches_title(hwnd):
@@ -681,11 +673,12 @@ class Bar(QWidget):
                     # Check hotkey origin before hiding a window can change focus.
                     if from_hotkey and ctypes.windll.user32.GetForegroundWindow() != game_window():
                         return
-                    self.hide()
                     send_discord(item, False, wait=responsive_wait)
                 finally:
                     self.discord_busy = False
                     if was_visible and self.data['visible']:
+                        self.setAttribute(Qt.WA_ShowWithoutActivating, True)
+                        self.show()
                         self.restore_after_discord()
                         QTimer.singleShot(500, self.restore_after_discord)
                         QTimer.singleShot(1200, self.restore_after_discord)
