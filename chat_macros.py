@@ -330,7 +330,20 @@ def send_discord(item, from_hotkey=False, wait=time.sleep):
                 if u32.IsIconic(target):
                     u32.ShowWindow(target, 9)
                 u32.BringWindowToTop(target)
-                u32.SetForegroundWindow(target)
+                if not u32.SetForegroundWindow(target):
+                    # Windows may deny foreground activation after a deep link.
+                    # Attach only to the current foreground thread, then detach.
+                    foreground = u32.GetForegroundWindow()
+                    thread = u32.GetWindowThreadProcessId(foreground, None)
+                    current = ctypes.windll.kernel32.GetCurrentThreadId()
+                    attached = bool(thread and thread != current and
+                                    u32.AttachThreadInput(current, thread, True))
+                    try:
+                        u32.BringWindowToTop(target)
+                        u32.SetForegroundWindow(target)
+                    finally:
+                        if attached:
+                            u32.AttachThreadInput(current, thread, False)
                 wait(.2)
                 hwnd = u32.GetForegroundWindow()
         if matches_title(hwnd):
