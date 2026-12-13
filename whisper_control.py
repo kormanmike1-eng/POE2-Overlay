@@ -10,6 +10,29 @@ from pathlib import Path
 # Match the chat payload, not a mention of @From inside another chat message.
 INCOMING = re.compile(rb'^\s*(?:\xef\xbb\xbf)?\d{4}/\d{2}/\d{2}\s+\d{2}:\d{2}:\d{2}\s+\d+\s+[0-9a-fA-F]+\s+\[INFO Client \d+\]\s+@From\s+[^:\r\n]+:', re.I)
 
+WHISPER = re.compile(rb'^\s*(?:\xef\xbb\xbf)?\d{4}/\d{2}/\d{2}\s+\d{2}:\d{2}:\d{2}\s+\d+\s+[0-9a-fA-F]+\s+\[INFO Client \d+\]\s+@(?:(From|To)\s+)?(?:<[^>\r\n]+>\s*)?([^:\s<>]+):', re.I)
+LAST = re.compile(r'(?<![\w@])@last(?![\w@])', re.I)
+
+def whisper_player(line):
+    match = WHISPER.match(line)
+    if not match:
+        return None
+    try:
+        name = match.group(2).decode('utf-8')
+    except UnicodeDecodeError:
+        return None
+    if not all(ch.isalnum() or ch == '_' for ch in name):
+        return None
+    return name
+
+def resolve_last(command, player):
+    if not LAST.search(command):
+        return command
+    if not player:
+        raise ValueError('No recent whisper. Send or receive a whisper in POE2 first.')
+    # A leading @last is a whisper address; slash commands need a bare name.
+    return LAST.sub(lambda m: ('@' if m.start() == 0 else '') + player, command)
+
 def is_incoming(line):
     return bool(INCOMING.match(line))
 
@@ -19,6 +42,7 @@ class WhisperTail:
         self.reset()
 
     def reset(self):
+        self.last_player = None
         self.path = None
         self.identity = None
         self.offset = 0
@@ -31,6 +55,7 @@ class WhisperTail:
             stat = os.fstat(stream.fileno())
             identity = (stat.st_dev, stat.st_ino)
             if self.path != filename or self.identity != identity or stat.st_size < self.offset:
+                self.last_player = None
                 self.path, self.identity = filename, identity
                 self.offset = stat.st_size
                 self.pending = b''
@@ -52,6 +77,10 @@ class WhisperTail:
         if len(self.pending) > 65536:
             self.pending = b''
             self.discard = True
+        for line in lines:
+            player = whisper_player(line)
+            if player:
+                self.last_player = player
         return sum(is_incoming(line) for line in lines)
 
 def make_chime(filename):
@@ -107,15 +136,13 @@ def create_control(owner, root):
             self.apply()
 
         def apply(self):
-            self.tail.reset()
-            if self.config['enabled']:
-                self.status = 'Waiting for POE2 Client.txt'
-                self.poll()
-                self.timer.start(250)
-            else:
-                self.timer.stop()
+            if not self.config['enabled']:
                 self.stop_audio()
-                self.status = 'Disabled'
+            self.poll()
+            self.timer.start(250)
+
+        def resolve_command(self, command):
+            return resolve_last(command, self.tail.last_player)
 
         def stop_audio(self):
             self.limit.stop()
@@ -164,14 +191,15 @@ def create_control(owner, root):
                 return
             try:
                 count = self.tail.poll(filename)
-                self.status = 'Listening for new incoming whispers'
-                if count:
+                self.status = 'Listening for whispers' if self.config['enabled'] else 'Tracking @last (sound alerts disabled)'
+                if count and self.config['enabled']:
                     self.count += count
                     now = time.monotonic()
                     if now - self.last_alert >= .5:
                         self.last_alert = now
                         self.play(self.config['sound'], self.config['volume'])
             except OSError:
+                self.tail.reset()
                 self.status = 'Cannot read Client.txt. Waiting for it to become available.'
 
         def shutdown(self):

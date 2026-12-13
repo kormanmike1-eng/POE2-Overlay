@@ -2,7 +2,7 @@ import tempfile
 import unittest
 import wave
 from pathlib import Path
-from whisper_control import WhisperTail, is_incoming, make_chime
+from whisper_control import WhisperTail, is_incoming, make_chime, whisper_player, resolve_last
 
 PREFIX = b'2026/12/05 12:34:56 1234567 abcd1234 [INFO Client 1234] '
 INCOMING = PREFIX + b'@From Example: Hello!\r\n'
@@ -47,6 +47,34 @@ class WhisperTests(unittest.TestCase):
             with p.open('ab') as f:
                 f.write(INCOMING)
             self.assertEqual(tail.poll(p), 1)
+
+    def test_last_player(self):
+        self.assertEqual(whisper_player(INCOMING), 'Example')
+        self.assertEqual(whisper_player(PREFIX + '@To <Guild> Éxample: hi'.encode()), 'Éxample')
+        self.assertEqual(whisper_player(PREFIX + b'@Legacy: hi'), 'Legacy')
+        self.assertIsNone(whisper_player(PREFIX + b'#Other: @From Example: hi'))
+        self.assertEqual(resolve_last('/invite @last', 'Example'), '/invite Example')
+        self.assertEqual(resolve_last('/hideout @last', 'Example'), '/hideout Example')
+        self.assertEqual(resolve_last('@last Thank you!', 'Example'), '@Example Thank you!')
+        self.assertEqual(resolve_last('/hideout', None), '/hideout')
+        self.assertEqual(resolve_last('@lastly', None), '@lastly')
+        with self.assertRaises(ValueError):
+            resolve_last('/invite @last', None)
+
+    def test_last_tail(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp) / 'Client.txt'
+            p.write_bytes(INCOMING)
+            tail = WhisperTail()
+            tail.poll(p)
+            self.assertIsNone(tail.last_player)
+            with p.open('ab') as f:
+                f.write(INCOMING + PREFIX + b'@To <Guild> Other: hi\r\n')
+            self.assertEqual(tail.poll(p), 1)
+            self.assertEqual(tail.last_player, 'Other')
+            p.write_bytes(b'')
+            tail.poll(p)
+            self.assertIsNone(tail.last_player)
 
     def test_builtin_audio(self):
         with tempfile.TemporaryDirectory() as tmp:

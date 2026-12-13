@@ -361,6 +361,12 @@ def send_discord(item, from_hotkey=False, wait=time.sleep):
                 finally:
                     for thread in reversed(attached):
                         u32.AttachThreadInput(current, thread, False)
+                # Windows can deny foreground activation to a background process.
+                # A balanced Alt tap can permit a fresh foreground request.
+                if u32.GetForegroundWindow() != target and not any(
+                        u32.GetAsyncKeyState(vk) & 0x8000 for vk in (0x10, 0x11, 0x12)):
+                    _tap(0x12)
+                    u32.SetForegroundWindow(target)
                 wait(.2)
                 hwnd = u32.GetForegroundWindow()
         if matches_title(hwnd):
@@ -480,7 +486,7 @@ class Editor(QDialog):
         form.addRow('Discord window title', self.discord_title)
         form.addRow('Icon', self.icon)
         form.addRow('Keybind', self.hotkey)
-        root.addWidget(QLabel('POE2: sends one chat line. Discord: experimental one-message submission to configured channel.'))
+        root.addWidget(QLabel('POE2: one chat line. Use @last for the latest whisper player. Discord: one message to configured channel.'))
         buttons = QDialogButtonBox(QDialogButtonBox.Save | QDialogButtonBox.Cancel)
         root.addWidget(buttons)
         buttons.accepted.connect(self.confirm)
@@ -683,6 +689,9 @@ class Bar(QWidget):
                     # Check hotkey origin before hiding a window can change focus.
                     if from_hotkey and ctypes.windll.user32.GetForegroundWindow() != game_window():
                         return
+                    # Release the topmost overlay before requesting Discord activation.
+                    self.hide()
+                    responsive_wait(.1)
                     send_discord(item, False, wait=responsive_wait)
                 finally:
                     self.discord_busy = False
@@ -693,9 +702,10 @@ class Bar(QWidget):
                         QTimer.singleShot(500, self.restore_after_discord)
                         QTimer.singleShot(1200, self.restore_after_discord)
             else:
-                send_chat(item['command'], from_hotkey)
+                command = self.owner.whisper.resolve_command(item['command'])
+                send_chat(command, from_hotkey)
         except Exception as exc:
-            if not from_hotkey or self.data['macros'][idx].get('discord_channel'):
+            if not from_hotkey or self.data['macros'][idx].get('discord_channel') or '@last' in self.data['macros'][idx]['command'].casefold():
                 QMessageBox.warning(self, 'Chat macro', str(exc))
 
     def restore_after_discord(self):
