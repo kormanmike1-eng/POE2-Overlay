@@ -343,15 +343,24 @@ def send_discord(item, from_hotkey=False, wait=time.sleep):
                 target = candidates[0]
                 if u32.IsIconic(target):
                     u32.ShowWindow(target, 9)
-                u32.BringWindowToTop(target)
-                if not u32.SetForegroundWindow(target):
-                    # Windows permits foreground activation after ALT input.
-                    # Release ALT immediately and verify the actual foreground
-                    # before any message keystrokes are injected.
-                    if not any(u32.GetAsyncKeyState(vk) & 0x8000 for vk in (0x10, 0x11, 0x12)):
-                        _tap(0x12)
-                        u32.BringWindowToTop(target)
-                        u32.SetForegroundWindow(target)
+                # Attach the caller to both input queues for activation.
+                # Never send message input until the target is foreground.
+                current = ctypes.windll.kernel32.GetCurrentThreadId()
+                foreground = u32.GetForegroundWindow()
+                threads = {u32.GetWindowThreadProcessId(w, None)
+                           for w in (foreground, target) if w}
+                attached = []
+                try:
+                    for thread in threads - {0, current}:
+                        if u32.AttachThreadInput(current, thread, True):
+                            attached.append(thread)
+                    u32.ShowWindow(target, 5)
+                    u32.BringWindowToTop(target)
+                    u32.SetForegroundWindow(target)
+                    u32.SetActiveWindow(target)
+                finally:
+                    for thread in reversed(attached):
+                        u32.AttachThreadInput(current, thread, False)
                 wait(.2)
                 hwnd = u32.GetForegroundWindow()
         if matches_title(hwnd):
@@ -423,7 +432,8 @@ class MessageResizeHandle(QLabel):
 class Editor(QDialog):
     def __init__(self, data, parent=None):
         super().__init__(parent)
-        self.setWindowTitle('Yogiz Chat Macros')
+        from updater import VERSION
+        self.setWindowTitle(f'Yogiz Chat Macros | v{VERSION}')
         self.setMinimumSize(760, 540)
         self.setStyleSheet('QDialog{background:#202020;color:white;} QLabel,QCheckBox{color:white;} '
             'QPlainTextEdit,QLineEdit,QListWidget,QComboBox{background:#303030;color:white;border:1px solid #666;padding:4px;} '
