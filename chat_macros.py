@@ -280,14 +280,30 @@ def send_discord(item, from_hotkey=False, wait=time.sleep):
         return buf.value
 
     def normalize_title(title):
+        import re
         import unicodedata
-        title = unicodedata.normalize('NFC', title)
-        title = title.replace('\ufe0e', '').replace('\ufe0f', '')
+        title = unicodedata.normalize('NFKC', title)
+        title = ''.join(c for c in title if unicodedata.category(c) != 'Cf'
+                        and c not in ('\ufe0e', '\ufe0f'))
+        title = re.sub(r'^\s*\(\d+\+?\)\s*', '', title)
         return ' '.join(title.split()).casefold()
 
+    def channel_identity(title):
+        # Discord may add decorative emoji to the channel name. Preserve
+        # every letter, digit, separator and the complete server name.
+        import unicodedata
+        title = normalize_title(title)
+        if not title.endswith(' - discord') or not title.startswith('#'):
+            return None
+        title = ''.join(c for c in title if unicodedata.category(c) not in ('So', 'Sk'))
+        return ' '.join(title.split()).replace('# |', '#|')
+
     expected = normalize_title(item['discord_title'])
+    identity = channel_identity(expected)
     def matches_title(hwnd):
-        return bool(expected) and normalize_title(title_of(hwnd)) == expected
+        actual = title_of(hwnd)
+        return bool(expected) and (normalize_title(actual) == expected or
+            (identity is not None and channel_identity(actual) == identity))
 
     def visible_discord_titles():
         titles = []
@@ -662,8 +678,11 @@ class Bar(QWidget):
                         loop = QEventLoop()
                         QTimer.singleShot(max(1, int(seconds * 1000)), loop.quit)
                         loop.exec(QEventLoop.ExcludeUserInputEvents)
+                    # Check hotkey origin before hiding a window can change focus.
+                    if from_hotkey and ctypes.windll.user32.GetForegroundWindow() != game_window():
+                        return
                     self.hide()
-                    send_discord(item, from_hotkey, wait=responsive_wait)
+                    send_discord(item, False, wait=responsive_wait)
                 finally:
                     self.discord_busy = False
                     if was_visible and self.data['visible']:
