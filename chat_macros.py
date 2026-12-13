@@ -681,11 +681,12 @@ class Bar(QWidget):
                     # Check hotkey origin before hiding a window can change focus.
                     if from_hotkey and ctypes.windll.user32.GetForegroundWindow() != game_window():
                         return
-                    self.hide()
                     send_discord(item, False, wait=responsive_wait)
                 finally:
                     self.discord_busy = False
                     if was_visible and self.data['visible']:
+                        self.setAttribute(Qt.WA_ShowWithoutActivating, True)
+                        self.show()
                         self.restore_after_discord()
                         QTimer.singleShot(500, self.restore_after_discord)
                         QTimer.singleShot(1200, self.restore_after_discord)
