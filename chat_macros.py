@@ -264,6 +264,25 @@ def send_chat(command, from_hotkey=False):
     return True
 
 
+def normalize_title(title):
+    import unicodedata
+    title = unicodedata.normalize('NFKC', title)
+    title = ''.join(c for c in title if unicodedata.category(c) != 'Cf'
+                    and c not in ('\ufe0e', '\ufe0f'))
+    title = re.sub(r'^\s*\(\d+\+?\)\s*', '', title)
+    return ' '.join(title.split()).casefold()
+
+
+def channel_identity(title):
+    # Compare complete channel/server words, ignoring decorative separators,
+    # emoji, invisible characters and visually similar dash variants.
+    title = normalize_title(title)
+    match = re.fullmatch(r'#\s*(.*?)\s*[-‐‑‒–—−]\s*discord', title)
+    if not match:
+        return None
+    return tuple(re.findall(r'[^\W_]+', match.group(1), re.UNICODE))
+
+
 def send_discord(item, from_hotkey=False, wait=time.sleep):
     if sys.platform != 'win32':
         raise RuntimeError('Windows only.')
@@ -278,26 +297,6 @@ def send_discord(item, from_hotkey=False, wait=time.sleep):
         buf = ctypes.create_unicode_buffer(1024)
         u32.GetWindowTextW(hwnd, buf, len(buf))
         return buf.value
-
-    def normalize_title(title):
-        import re
-        import unicodedata
-        title = unicodedata.normalize('NFKC', title)
-        title = ''.join(c for c in title if unicodedata.category(c) != 'Cf'
-                        and c not in ('\ufe0e', '\ufe0f'))
-        title = re.sub(r'^\s*\(\d+\+?\)\s*', '', title)
-        return ' '.join(title.split()).casefold()
-
-    def channel_identity(title):
-        import re
-        # Discord may add decorative emoji to the channel name. Preserve
-        # every letter, digit, separator and the complete server name.
-        import unicodedata
-        title = normalize_title(title)
-        if not title.endswith(' - discord') or not title.startswith('#'):
-            return None
-        title = ''.join(c for c in title if unicodedata.category(c) not in ('So', 'Sk'))
-        return re.sub(r'\s*\|\s*', '|', ' '.join(title.split())).replace('# ', '#')
 
     expected = normalize_title(item['discord_title'])
     identity = channel_identity(expected)
@@ -411,7 +410,7 @@ def send_discord(item, from_hotkey=False, wait=time.sleep):
     raise RuntimeError(
         'Message copied. Open the intended channel and paste it manually. '
         f'Expected title: {item["discord_title"]}; detected: {title_of(u32.GetForegroundWindow())}; '
-        f'Visible Discord titles: {visible_discord_titles()}; matching windows: {len(matching_windows())}'
+        f'Visible Discord titles: {visible_discord_titles()}; matching windows: {len(matching_windows())}; expected identity: {identity!r}; visible identity: {channel_identity(visible_discord_titles())!r}'
     )
 
 
