@@ -361,6 +361,12 @@ def send_discord(item, from_hotkey=False, wait=time.sleep):
                 finally:
                     for thread in reversed(attached):
                         u32.AttachThreadInput(current, thread, False)
+                # Windows can deny foreground activation to a background process.
+                # A balanced Alt tap can permit a fresh foreground request.
+                if u32.GetForegroundWindow() != target and not any(
+                        u32.GetAsyncKeyState(vk) & 0x8000 for vk in (0x10, 0x11, 0x12)):
+                    _tap(0x12)
+                    u32.SetForegroundWindow(target)
                 wait(.2)
                 hwnd = u32.GetForegroundWindow()
         if matches_title(hwnd):
@@ -683,6 +689,9 @@ class Bar(QWidget):
                     # Check hotkey origin before hiding a window can change focus.
                     if from_hotkey and ctypes.windll.user32.GetForegroundWindow() != game_window():
                         return
+                    # Release the topmost overlay before requesting Discord activation.
+                    self.hide()
+                    responsive_wait(.1)
                     send_discord(item, False, wait=responsive_wait)
                 finally:
                     self.discord_busy = False
