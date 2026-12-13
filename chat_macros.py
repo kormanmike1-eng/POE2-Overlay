@@ -480,7 +480,7 @@ class Editor(QDialog):
         form.addRow('Discord window title', self.discord_title)
         form.addRow('Icon', self.icon)
         form.addRow('Keybind', self.hotkey)
-        root.addWidget(QLabel('POE2: sends one chat line. Discord: experimental one-message submission to configured channel.'))
+        root.addWidget(QLabel('POE2: one chat line. Use @last for the latest whisper player. Discord: one message to configured channel.'))
         buttons = QDialogButtonBox(QDialogButtonBox.Save | QDialogButtonBox.Cancel)
         root.addWidget(buttons)
         buttons.accepted.connect(self.confirm)
@@ -693,9 +693,10 @@ class Bar(QWidget):
                         QTimer.singleShot(500, self.restore_after_discord)
                         QTimer.singleShot(1200, self.restore_after_discord)
             else:
-                send_chat(item['command'], from_hotkey)
+                command = self.owner.whisper.resolve_command(item['command'])
+                send_chat(command, from_hotkey)
         except Exception as exc:
-            if not from_hotkey or self.data['macros'][idx].get('discord_channel'):
+            if not from_hotkey or self.data['macros'][idx].get('discord_channel') or '@last' in self.data['macros'][idx]['command'].casefold():
                 QMessageBox.warning(self, 'Chat macro', str(exc))
 
     def restore_after_discord(self):
