@@ -289,6 +289,7 @@ def send_discord(item, from_hotkey=False, wait=time.sleep):
         return ' '.join(title.split()).casefold()
 
     def channel_identity(title):
+        import re
         # Discord may add decorative emoji to the channel name. Preserve
         # every letter, digit, separator and the complete server name.
         import unicodedata
@@ -296,7 +297,7 @@ def send_discord(item, from_hotkey=False, wait=time.sleep):
         if not title.endswith(' - discord') or not title.startswith('#'):
             return None
         title = ''.join(c for c in title if unicodedata.category(c) not in ('So', 'Sk'))
-        return ' '.join(title.split()).replace('# |', '#|')
+        return re.sub(r'\s*\|\s*', '|', ' '.join(title.split())).replace('# ', '#')
 
     expected = normalize_title(item['discord_title'])
     identity = channel_identity(expected)
@@ -367,6 +368,13 @@ def send_discord(item, from_hotkey=False, wait=time.sleep):
                         u32.GetAsyncKeyState(vk) & 0x8000 for vk in (0x10, 0x11, 0x12)):
                     _tap(0x12)
                     u32.SetForegroundWindow(target)
+                if u32.GetForegroundWindow() != target:
+                    # Ask the shell-style window switcher to activate the verified window.
+                    switch = getattr(u32, 'SwitchToThisWindow', None)
+                    if switch is not None:
+                        switch.argtypes = [wintypes.HWND, wintypes.BOOL]
+                        switch.restype = None
+                        switch(target, True)
                 wait(.2)
                 hwnd = u32.GetForegroundWindow()
         if matches_title(hwnd):
@@ -403,7 +411,7 @@ def send_discord(item, from_hotkey=False, wait=time.sleep):
     raise RuntimeError(
         'Message copied. Open the intended channel and paste it manually. '
         f'Expected title: {item["discord_title"]}; detected: {title_of(u32.GetForegroundWindow())}; '
-        f'Visible Discord titles: {visible_discord_titles()}'
+        f'Visible Discord titles: {visible_discord_titles()}; matching windows: {len(matching_windows())}'
     )
 
 
