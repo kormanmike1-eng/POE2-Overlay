@@ -261,6 +261,9 @@ def send_chat(command, from_hotkey=False):
     _type(command)
     time.sleep(.035)
     _tap(0x0D)
+    time.sleep(.12)
+    if u32.GetForegroundWindow() == hwnd:
+        _tap(0x1B)
     return True
 
 
