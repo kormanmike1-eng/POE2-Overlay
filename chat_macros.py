@@ -289,6 +289,18 @@ def send_discord(item, from_hotkey=False, wait=time.sleep):
     def matches_title(hwnd):
         return bool(expected) and normalize_title(title_of(hwnd)) == expected
 
+    def visible_discord_titles():
+        titles = []
+        callback_type = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+        def inspect(window, _):
+            if u32.IsWindowVisible(window):
+                title = title_of(window)
+                if 'discord' in title.casefold():
+                    titles.append(title)
+            return True
+        u32.EnumWindows(callback_type(inspect), 0)
+        return '; '.join(titles) or '(none)'
+
     def matching_windows():
         candidates = []
         callback_type = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
@@ -354,7 +366,8 @@ def send_discord(item, from_hotkey=False, wait=time.sleep):
         wait(.1)
     raise RuntimeError(
         'Message copied. Open the intended channel and paste it manually. '
-        f'Expected title: {item["discord_title"]}; detected: {title_of(u32.GetForegroundWindow())}'
+        f'Expected title: {item["discord_title"]}; detected: {title_of(u32.GetForegroundWindow())}; '
+        f'Visible Discord titles: {visible_discord_titles()}'
     )
 
 
